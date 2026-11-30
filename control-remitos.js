@@ -3,8 +3,9 @@ import {
   compareRowFields, reviewReturn, indexWorkbook, chosenRow, lineId, compareReceipts, transcribe, publicReceipt,
   receiveReceipt, exportRows, GeminiQuotaError, publicLine, newLineKey, excelBlocks, GEMINI_MODELS, productCategories,
   excelCorrection, excelEditLabel, excelEditLabels, excelEditValue, excelRowEdits, isReturnMovement, sameWorkbookRows
-} from './control-remitos-core.js?v=fix-records-20261120';
-import { buildRemitosExcel } from './control-remitos-export.js?v=fix-records-20261120';
+} from './control-remitos-core.js?v=facturas-20261130';
+import { buildRemitosExcel } from './control-remitos-export.js?v=facturas-20261130';
+import { initInvoices, transcribeInvoice } from './control-facturas.js?v=facturas-20261130';
 
 const $ = id => document.getElementById(id);
 const LEGACY_KEY = 'control_remitos_gemini_key_v1';
@@ -33,6 +34,7 @@ let workspace;
 let roomGeneration = 0;
 let targetScope;
 let busy = false;
+let invoicePanel;
 let loadingExcel = false;
 let chooser = null;
 const cards = new Map();
@@ -903,6 +905,7 @@ function updateControls() {
   $('excel-copy-hint').hidden = !needsOriginal;
   $('export-xlsx').textContent = needsOriginal ? 'Completar columnas para exportar' : 'Exportar XLSX';
   renderKeys();
+  invoicePanel?.updateControls();
 }
 
 function compareFileNames(left, right) {
@@ -1466,7 +1469,7 @@ async function addPhotos(files, folder = workspace?.uploadFolder) {
   } catch { jobMessage('No hay espacio o acceso para guardar las fotos en este navegador.', true); }
 }
 
-async function transcribeWithKeys(ctx, base64, modelId, onStatus) {
+async function transcribeWithKeys(ctx, base64, modelId, onStatus, read = transcribe) {
   const attempted = new Set();
   let waited = false;
   while (workspace === ctx) {
@@ -1475,7 +1478,7 @@ async function transcribeWithKeys(ctx, base64, modelId, onStatus) {
     if (next) {
       attempted.add(next.value);
       try {
-        return { receipt: await transcribe({ key: next.value, base64, modelId }) };
+        return { transcription: await read({ key: next.value, base64, modelId }) };
       } catch (error) {
         if (!(error instanceof GeminiQuotaError)) throw error;
         if (workspace !== ctx) break;
@@ -1550,8 +1553,8 @@ async function processPhotos() {
           pending = outcome.pending;
           break;
         }
-        job.receipt = { id: job.id, ...outcome.receipt, nombre_archivo: job.name, carpeta_id: job.carpeta_id,
-          lines: outcome.receipt.lines.map((line, order) => ({ ...line, key: newLineKey(), order })) };
+        job.receipt = { id: job.id, ...outcome.transcription, nombre_archivo: job.name, carpeta_id: job.carpeta_id,
+          lines: outcome.transcription.lines.map((line, order) => ({ ...line, key: newLineKey(), order })) };
         job.payload = publicReceipt(job.receipt);
         job.pending = ctx.scope !== 'local';
         job.status = 'done';
@@ -1585,6 +1588,42 @@ async function processPhotos() {
     } else await run();
   } catch (error) {
     if (workspace === ctx) jobMessage(`No se pudo completar la tanda. ${error.message}`, true);
+  } finally {
+    busy = false;
+    updateControls();
+  }
+}
+
+async function processInvoiceBatch(run) {
+  const ctx = workspace;
+  if (!ctx || busy) throw new Error('Esperá a que termine la operación en curso.');
+  if (!activeKeys(ctx).length) {
+    $('settings').open = true;
+    if (!$('gemini-key').disabled) $('gemini-key').focus();
+    const waiting = usesRoomKeys(ctx) && !ctx.sync?.keys;
+    throw new Error(waiting ? 'No se pudieron leer las claves de la sala. También podés usar tus claves privadas.'
+      : 'Agregá una clave en «Configurar Gemini».');
+  }
+
+  const modelId = $('gemini-model').value;
+  const readPhoto = async (job, onStatus) => {
+    const source = await jpegSource(job);
+    const jpeg = await resizePhoto(source, 2200);
+    if (heicFile(job.source) && !job.preview) job.preview = jpeg;
+    const base64 = await encodePhoto(jpeg);
+    const outcome = await transcribeWithKeys(ctx, base64, modelId, onStatus, transcribeInvoice);
+    return workspace === ctx ? outcome : { pending: 'Cambió el espacio de trabajo. Volvé a transcribir las fotos pendientes.' };
+  };
+
+  busy = true;
+  updateControls();
+  try {
+    if (navigator.locks) {
+      await navigator.locks.request(`control-remitos:${ctx.scope}`, { ifAvailable: true }, lock => {
+        if (!lock) throw new Error('Ya hay una tanda en curso en otra pestaña de este navegador.');
+        return run(readPhoto);
+      });
+    } else await run(readPhoto);
   } finally {
     busy = false;
     updateControls();
@@ -2663,6 +2702,14 @@ modelSelect.append(...GEMINI_MODELS.map(({ id, label }) => new Option(label, id)
 const savedModel = localStorage.getItem(MODEL_CHOICE);
 modelSelect.value = GEMINI_MODELS.some(({ id }) => id === savedModel) ? savedModel : '';
 modelSelect.onchange = () => localStorage.setItem(MODEL_CHOICE, modelSelect.value);
+
+invoicePanel = initInvoices({
+  processBatch: processInvoiceBatch,
+  canProcess: () => !!workspace && !busy,
+  maxUpload: MAX_UPLOAD,
+  pause: PAUSE,
+  isHeic: heicFile
+});
 
 refreshRoom();
 window.addEventListener('storage', refreshRoom);

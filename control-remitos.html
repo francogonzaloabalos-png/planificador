@@ -125,27 +125,43 @@
       .review-table > tbody > tr > td:nth-child(4){grid-column:1/-1}
       .review-table > tbody > tr > td::before{content:attr(data-label);display:block;color:var(--soft);font-weight:650;font-size:.8rem;margin-bottom:2px}
     }
+    .document-switch{display:flex;gap:6px;margin:0 0 12px}
+    .document-switch button[aria-pressed="true"]{background:#e9f3ee;border-color:var(--accent);color:var(--accent)}
+    #invoice-cards{display:grid;gap:10px}
+    .invoice-card summary{overflow-wrap:anywhere}
+    .invoice-card .receipt-layout{margin-top:10px}
+    .invoice-card .photo-block img{max-height:70dvh;object-fit:contain}
+    .invoice-card table{min-width:460px}
+    .invoice-card input{width:100%}
+    .invoice-card .invoice-quantity{width:90px}
+    #invoice-manual-copy textarea{white-space:pre}
   </style>
-  <script type="module" src="control-remitos.js?v=fix-records-20261120"></script>
+  <script type="module" src="control-remitos.js?v=facturas-20261130"></script>
 </head>
 <body>
   <main>
     <header class="top">
-      <div><h1>Control de remitos</h1><p class="hint">Transcribí fotos y revisá las entregas contra tu Excel.</p></div>
+      <div><h1 id="document-title">Control de remitos</h1><p class="hint" id="document-hint">Transcribí fotos y revisá las entregas contra tu Excel.</p></div>
       <div class="actions"><span id="sync" class="sync" role="status">Modo local</span><button id="sync-retry" class="small" hidden>Reintentar sincronización</button></div>
     </header>
-    <p class="hint" style="margin-bottom:12px">Los datos y las fotos quedan visibles para quien tenga acceso a la sala</p>
+    <nav class="document-switch" aria-label="Tipo de documento">
+      <button type="button" id="show-receipts" aria-pressed="true">Remitos</button>
+      <button type="button" id="show-invoices" aria-pressed="false">Facturas</button>
+    </nav>
+    <p id="receipt-sharing" class="hint" style="margin-bottom:12px">Los datos y las fotos quedan visibles para quien tenga acceso a la sala</p>
 
     <div class="controls">
       <section class="panel stack" aria-labelledby="fuentes">
         <h2 id="fuentes">Excel y Gemini</h2>
-        <div class="actions"><button id="choose-excel">Cargar Excel (.xlsx)</button><button id="remove-excel" type="button" hidden>Quitar Excel de la sala</button></div>
-        <p class="hint" id="excel-info" role="status">Excel sin cargar</p>
-        <p class="hint" id="excel-copy-hint" role="status" hidden>Usá «Completar columnas para exportar» con el Excel original. Se agregan las columnas que faltan y se conservan las transcripciones, verificaciones y correcciones de la sala.</p>
-        <input type="file" id="excel-file" accept=".xlsx" hidden>
-        <input type="file" id="excel-complete-file" accept=".xlsx" hidden>
-        <p class="hint">Los datos del Excel quedan visibles para quien tenga acceso a la sala</p>
-        <p id="excel-feedback" class="hint" role="status" hidden></p>
+        <div id="receipt-excel" class="stack">
+          <div class="actions"><button id="choose-excel">Cargar Excel (.xlsx)</button><button id="remove-excel" type="button" hidden>Quitar Excel de la sala</button></div>
+          <p class="hint" id="excel-info" role="status">Excel sin cargar</p>
+          <p class="hint" id="excel-copy-hint" role="status" hidden>Usá «Completar columnas para exportar» con el Excel original. Se agregan las columnas que faltan y se conservan las transcripciones, verificaciones y correcciones de la sala.</p>
+          <input type="file" id="excel-file" accept=".xlsx" hidden>
+          <input type="file" id="excel-complete-file" accept=".xlsx" hidden>
+          <p class="hint">Los datos del Excel quedan visibles para quien tenga acceso a la sala</p>
+          <p id="excel-feedback" class="hint" role="status" hidden></p>
+        </div>
         <details id="settings">
           <summary>Configurar Gemini</summary>
           <form class="control-grid" id="settings-form" style="margin-top:8px">
@@ -163,7 +179,7 @@
         </details>
       </section>
 
-      <section class="panel stack" aria-labelledby="fotos">
+      <section id="receipt-photos" class="panel stack" aria-labelledby="fotos">
         <h2 id="fotos">Fotos</h2>
         <div class="actions">
           <label class="field">Carpeta para agregar fotos <select id="upload-folder"><option value="">Sin carpeta</option></select></label>
@@ -182,9 +198,21 @@
         <details id="queue-wrap" hidden><summary>Fotos cargadas</summary><div id="queue" class="folders"></div></details>
         <p id="photo-storage" class="hint" hidden></p>
       </section>
+
+      <section id="invoice-photos" class="panel stack" aria-labelledby="invoice-photos-title" hidden>
+        <h2 id="invoice-photos-title">Fotos de facturas</h2>
+        <div class="actions">
+          <button type="button" id="choose-invoice-images">Agregar fotos</button>
+          <button type="button" id="process-invoices" class="primary" disabled>Transcribir pendientes</button>
+        </div>
+        <input type="file" id="invoice-images" accept=".jpg,.jpeg,.png,.heic,.heif,image/jpeg,image/png,image/heic,image/heif" multiple hidden>
+        <p class="hint">JPG, PNG o HEIC. Hasta 10 por carga. Elegí una foto por factura. Al transcribir, las imágenes se envían a Gemini.</p>
+        <progress id="invoice-progress" value="0" max="1" aria-label="Avance de la tanda" hidden></progress>
+        <p id="invoice-status" class="hint" role="status"></p>
+      </section>
     </div>
 
-    <section aria-label="Revisión de remitos">
+    <section id="receipt-review" aria-label="Revisión de remitos">
       <div class="stats" aria-label="Totales de la revisión">
         <div class="stat ok"><strong id="count-ok">0</strong>✅ Coincide</div>
         <div class="stat doubtful"><strong id="count-doubtful">0</strong>⚠️ Dudoso</div>
@@ -205,6 +233,24 @@
       <p id="notice" class="hint" role="status" hidden></p>
       <div id="receipts"></div>
       <p id="empty" class="empty">Agregá fotos para empezar o abrí el control desde una sala del planificador para ver sus resultados.</p>
+    </section>
+
+    <section id="invoice-review" class="stack" aria-label="Revisión de facturas" hidden>
+      <div class="toolbar" style="margin-bottom:0">
+        <p class="hint">Revisá los campos y copiá las filas antes de cerrar el Planificador.</p>
+        <div class="actions">
+          <label class="check"><input id="invoice-copy-headers" type="checkbox"> Incluir encabezados</label>
+          <button type="button" id="copy-all-invoices" class="primary" disabled>Copiar todo para Excel</button>
+        </div>
+      </div>
+      <p id="invoice-copy-status" class="hint" role="status" hidden></p>
+      <div id="invoice-manual-copy" class="panel" hidden>
+        <label class="field">Copiá este bloque con Ctrl+C y pegalo en Excel
+          <textarea id="invoice-copy-text" rows="5" readonly></textarea>
+        </label>
+      </div>
+      <div id="invoice-cards"></div>
+      <p id="invoice-empty" class="empty">Agregá fotos de facturas para empezar.</p>
     </section>
   </main>
 

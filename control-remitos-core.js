@@ -723,7 +723,7 @@ export class GeminiQuotaError extends Error {
   }
 }
 
-export async function transcribe({ key, base64, modelId }) {
+export async function requestGeminiTranscription({ key, base64, modelId, prompt, responseSchema }) {
   const selected = GEMINI_MODELS.find(model => model.id === modelId);
   const models = selected ? [selected] : GEMINI_MODELS;
   const body = JSON.stringify({
@@ -750,18 +750,22 @@ export async function transcribe({ key, base64, modelId }) {
         403: 'Revisá los permisos de la clave de Gemini.' };
       throw new Error(`Gemini respondió con error ${response.status}. ${hints[response.status] || 'Reintentá la foto.'}`);
     }
-    return parseTranscription(json);
+    return json;
   }
   if (selected) throw new Error('El modelo seleccionado no está disponible para esta clave (404). Elegí otro modelo o Automático.');
   throw new Error('Gemini respondió con error 404 para los modelos automáticos. Revisá el acceso del proyecto a la API de Gemini.');
 }
 
-function parseTranscription(json) {
+export function geminiTranscriptionData(json) {
   const candidate = json?.candidates?.[0];
   if (!candidate || candidate.finishReason !== 'STOP') throw new Error('Gemini no completó la transcripción.');
   const raw = candidate.content?.parts?.filter(part => !part.thought).map(part => part.text || '').join('');
-  let parsed;
-  try { parsed = JSON.parse(raw); } catch { throw new Error('Gemini no devolvió JSON válido.'); }
+  try { return JSON.parse(raw); } catch { throw new Error('Gemini no devolvió JSON válido.'); }
+}
+
+export async function transcribe(options) {
+  const json = await requestGeminiTranscription({ ...options, prompt, responseSchema });
+  const parsed = geminiTranscriptionData(json);
   if (!Array.isArray(parsed?.lineas)) throw new Error('Gemini no devolvió una lista de líneas válida.');
   const lines = expandRepeatedMaterials(parsed.lineas.map(line => {
     const rubro = Object.hasOwn(productCategories, line?.rubro) ? line.rubro : 'sin_clasificar';
