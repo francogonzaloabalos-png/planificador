@@ -136,7 +136,7 @@
     .invoice-card .invoice-quantity{width:90px}
     #invoice-manual-copy textarea{white-space:pre}
   </style>
-  <script type="module" src="control-remitos.js?v=facturas-20261130"></script>
+  <script type="module" src="control-remitos.js?v=facturas-sync-20261130"></script>
 </head>
 <body>
   <main>
@@ -202,11 +202,15 @@
       <section id="invoice-photos" class="panel stack" aria-labelledby="invoice-photos-title" hidden>
         <h2 id="invoice-photos-title">Fotos de facturas</h2>
         <div class="actions">
+          <p class="hint" id="invoice-sync-status" role="status"></p>
+          <button type="button" id="invoice-sync-retry" class="small" hidden>Reintentar sincronización</button>
+        </div>
+        <div class="actions">
           <button type="button" id="choose-invoice-images">Agregar fotos</button>
           <button type="button" id="process-invoices" class="primary" disabled>Transcribir pendientes</button>
         </div>
         <input type="file" id="invoice-images" accept=".jpg,.jpeg,.png,.heic,.heif,image/jpeg,image/png,image/heic,image/heif" multiple hidden>
-        <p class="hint">JPG, PNG o HEIC. Hasta 10 por carga. Elegí una foto por factura. Al transcribir, las imágenes se envían a Gemini.</p>
+        <p class="hint">JPG, PNG o HEIC. Hasta 10 por carga. Las fotos se comparten con quienes tienen acceso a la sala. Al transcribir, se envían a Gemini.</p>
         <progress id="invoice-progress" value="0" max="1" aria-label="Avance de la tanda" hidden></progress>
         <p id="invoice-status" class="hint" role="status"></p>
       </section>
@@ -237,7 +241,7 @@
 
     <section id="invoice-review" class="stack" aria-label="Revisión de facturas" hidden>
       <div class="toolbar" style="margin-bottom:0">
-        <p class="hint">Revisá los campos y copiá las filas antes de cerrar el Planificador.</p>
+        <p class="hint">Guardá las correcciones para verlas en los otros dispositivos de la sala.</p>
         <div class="actions">
           <label class="check"><input id="invoice-copy-headers" type="checkbox"> Incluir encabezados</label>
           <button type="button" id="copy-all-invoices" class="primary" disabled>Copiar todo para Excel</button>

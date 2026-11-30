@@ -5,7 +5,7 @@ import {
   excelCorrection, excelEditLabel, excelEditLabels, excelEditValue, excelRowEdits, isReturnMovement, sameWorkbookRows
 } from './control-remitos-core.js?v=facturas-20261130';
 import { buildRemitosExcel } from './control-remitos-export.js?v=facturas-20261130';
-import { initInvoices, transcribeInvoice } from './control-facturas.js?v=facturas-20261130';
+import { initInvoices, transcribeInvoice } from './control-facturas.js?v=facturas-sync-20261130';
 
 const $ = id => document.getElementById(id);
 const LEGACY_KEY = 'control_remitos_gemini_key_v1';
@@ -387,6 +387,7 @@ function updatesAllowed(ctx) {
 
 function updateSync() {
   const ctx = workspace;
+  invoicePanel?.connect(targetScope, ctx?.sync?.room || null, !!ctx?.sync?.online);
   if (!ctx) return;
   const sync = ctx.sync;
   const pending = [...ctx.local.values(), ...ctx.localFolders.values()].filter(record => record.pending).length
@@ -877,6 +878,7 @@ async function saveFolderName(event) {
 
 function updateControls() {
   const ctx = workspace;
+  invoicePanel?.connect(targetScope, ctx?.sync?.room || null, !!ctx?.sync?.online);
   $('choose-excel').disabled = !ctx || loadingExcel || !!ctx.sync?.writingExcel;
   $('choose-excel').textContent = ctx?.workbook ? 'Actualizar (subir de nuevo)' : 'Cargar Excel (.xlsx)';
   $('remove-excel').hidden = !ctx?.workbook && !ctx?.sync?.excelMeta;
@@ -1606,11 +1608,8 @@ async function processInvoiceBatch(run) {
   }
 
   const modelId = $('gemini-model').value;
-  const readPhoto = async (job, onStatus) => {
-    const source = await jpegSource(job);
-    const jpeg = await resizePhoto(source, 2200);
-    if (heicFile(job.source) && !job.preview) job.preview = jpeg;
-    const base64 = await encodePhoto(jpeg);
+  const readPhoto = async (source, onStatus) => {
+    const base64 = await encodePhoto(source);
     const outcome = await transcribeWithKeys(ctx, base64, modelId, onStatus, transcribeInvoice);
     return workspace === ctx ? outcome : { pending: 'Cambió el espacio de trabajo. Volvé a transcribir las fotos pendientes.' };
   };
@@ -2708,7 +2707,10 @@ invoicePanel = initInvoices({
   canProcess: () => !!workspace && !busy,
   maxUpload: MAX_UPLOAD,
   pause: PAUSE,
-  isHeic: heicFile
+  preparePhoto: async source => resizePhoto(await jpegSource({ source }), 2200),
+  encodePhoto,
+  readRecords,
+  storeRecords
 });
 
 refreshRoom();
