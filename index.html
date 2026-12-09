@@ -270,7 +270,7 @@ table.data tbody tr:hover{background:var(--line-soft);cursor:pointer;}
 .log-day.sat{background:var(--sat);}
 .log-day.sun{background:var(--sun);}
 .log-day-label{width:110px;flex:none;font-size:12.5px;font-weight:600;color:var(--ink-soft);padding-top:9px;}
-.log-day-text{flex:1;border:1px solid var(--line);border-radius:var(--radius);padding:8px 10px;min-height:44px;resize:vertical;background:var(--bg);font-size:13px;}
+.log-day-text{flex:1;border:1px solid var(--line);border-radius:var(--radius);padding:8px 10px;min-height:44px;resize:none;overflow:hidden;background:var(--bg);font-size:13px;}
 
 /* ================= DESTACADOS DEL MENÚ ================= */
 .nav button[data-view="log"]{background:#FFD54A;color:#2B2100;font-weight:600;}
@@ -638,7 +638,7 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
     </nav>
     <div class="sync-status" id="syncStatus"><span class="sync-dot" id="syncDot"></span><span id="syncText">Sincronización no configurada</span></div>
     <!-- Cambiar este número en cada subida -->
-    <div class="app-version" data-corta="v3">Versión 3 · 09/12/2026</div>
+    <div class="app-version" data-corta="v4">Versión 4 · 09/12/2026</div>
     <div class="sidebar-foot" style="flex-wrap:wrap;">
       <button id="syncBtn" style="width:100%;margin-bottom:6px;">⚙ Sincronización</button>
       <button id="exportExcelBtn" style="width:100%;margin-bottom:6px;">📊 Exportar a Excel</button>
@@ -1632,6 +1632,21 @@ function initials(name){
 let expandedWeeks = new Set();
 let logAutoOpened = "";
 
+/* Cada cuadro de la bitácora toma el alto de su texto */
+function autoGrow(ta){
+  const scroll = viewEl.scrollTop, scrollPagina = window.scrollY; // para que la pantalla no salte
+  ta.style.height = "auto";
+  ta.style.height = (ta.scrollHeight + ta.offsetHeight - ta.clientHeight) + "px";
+  viewEl.scrollTop = scroll;
+  if(window.scrollY !== scrollPagina) window.scrollTo(window.scrollX, scrollPagina);
+}
+function autoGrowLog(){ viewEl.querySelectorAll(".log-day-text").forEach(autoGrow); }
+// si cambia el ancho (ventana o menú), el texto se acomoda distinto
+window.addEventListener("resize", autoGrowLog);
+document.querySelector(".main").addEventListener("transitionend", e=>{ if(e.target.matches(".sidebar,.main")) autoGrowLog(); });
+document.querySelector(".sidebar").addEventListener("transitionend", e=>{ if(e.target.matches(".sidebar")) autoGrowLog(); });
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(autoGrowLog);
+
 function renderLog(){
   if(!state.weeklyLog) state.weeklyLog = {};
   if(!state.logWeeks || !state.logWeeks.length){
@@ -1683,7 +1698,9 @@ function renderLog(){
       state.weeklyLog[e.target.dataset.date] = e.target.value;
     });
     ta.addEventListener("input", ()=> save());
+    ta.addEventListener("input", ()=> autoGrow(ta));
   });
+  autoGrowLog();
 
   viewEl.querySelectorAll(".copy-week").forEach(btn=>{
     btn.addEventListener("click", (e)=>{
