@@ -1,0 +1,16 @@
+# Notas del planificador
+
+La página publicada es `index.html` (GitHub Pages).
+
+## 08/12/2026
+- Menú: Bitácora primera (amarillo) y "Notas y pendientes" segunda (naranja).
+- "Notas y pendientes": notas a la izquierda y lista "Para no olvidar" a la derecha (fecha opcional, "Primero", "Listo", contador en el menú, botón "Pasar a pendiente" en cada nota). Se guardan en `state.pendientes`.
+- Bitácora: la semana más nueva aparece arriba y abierta; "+ Agregar semana" quedó arriba.
+- Probado en local con datos de prueba. La sincronización entre equipos no se probó.
+
+## 09/12/2026
+- La página abre en Bitácora (antes abría en Gantt).
+- Versión visible en el menú (`.app-version` en `index.html`). Quedó en "Versión 1 · 09/12/2026". **En cada subida, sumar 1 y poner la fecha** (también `data-corta`).
+- Bitácora ya no guarda sola al abrir si no había semanas (para no pisar datos de la nube).
+
+- Corregido: el buscador de Notas ya no pierde el cursor al escribir.

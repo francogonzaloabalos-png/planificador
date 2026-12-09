@@ -104,8 +104,7 @@ input,select,textarea{font-family:inherit;font-size:13px;}
 .sidebar-collapsed .nav button{justify-content:center;padding:10px 4px;font-size:0;position:relative}
 .sidebar-collapsed .nav button .dot{display:none}
 .sidebar-collapsed .nav button:after{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.9);font-size:11px;font-weight:700;letter-spacing:.02em}
-.sidebar-collapsed .nav button:nth-child(1):after{content:"G"}.sidebar-collapsed .nav button:nth-child(2):after{content:"T"}.sidebar-collapsed .nav button:nth-child(3):after{content:"L"}.sidebar-collapsed .nav button:nth-child(4):after{content:"E"}.sidebar-collapsed .nav button:nth-child(5):after{content:"B"}.sidebar-collapsed .nav button:nth-child(6):after{content:"I"}.sidebar-collapsed .nav button:nth-child(7):after{content:"D"}.sidebar-collapsed .nav button:nth-child(8):after{content:"S"}.sidebar-collapsed .nav button:nth-child(9):after{content:"R"}.sidebar-collapsed .nav button:nth-child(10):after{content:"A"}.sidebar-collapsed .nav button:nth-child(11):after{content:"N"}
-.sidebar-collapsed .nav button:nth-child(12):after{content:"3"}
+.sidebar-collapsed .nav button[data-view="log"]:after{content:"B"}.sidebar-collapsed .nav button[data-view="notas"]:after{content:"N"}.sidebar-collapsed .nav button[data-view="gantt"]:after{content:"G"}.sidebar-collapsed .nav button[data-view="kanban"]:after{content:"T"}.sidebar-collapsed .nav button[data-view="table"]:after{content:"L"}.sidebar-collapsed .nav button[data-view="team"]:after{content:"E"}.sidebar-collapsed .nav button[data-view="indicators"]:after{content:"I"}.sidebar-collapsed .nav button[data-view="dashboard"]:after{content:"D"}.sidebar-collapsed .nav button[data-view="stock"]:after{content:"S"}.sidebar-collapsed .nav button[data-view="control-remitos"]:after{content:"R"}.sidebar-collapsed .nav button[data-view="plantilla"]:after{content:"P"}.sidebar-collapsed .nav button[data-view="alertas"]:after{content:"A"}.sidebar-collapsed .nav button[data-view="disenos"]:after{content:"3"}.sidebar-collapsed .nav button[data-view="links"]:after{content:"↗"}
 .sidebar-collapsed .nav button.active:after{background:rgba(255,255,255,.2);color:#fff}
 .sidebar-collapsed .nav-label{display:none}
 .sidebar-collapsed .nav button .badge{position:absolute;top:2px;right:2px;font-size:9px;padding:1px 4px}
@@ -272,6 +271,43 @@ table.data tbody tr:hover{background:var(--line-soft);cursor:pointer;}
 .log-day.sun{background:var(--sun);}
 .log-day-label{width:110px;flex:none;font-size:12.5px;font-weight:600;color:var(--ink-soft);padding-top:9px;}
 .log-day-text{flex:1;border:1px solid var(--line);border-radius:var(--radius);padding:8px 10px;min-height:44px;resize:vertical;background:var(--bg);font-size:13px;}
+
+/* ================= DESTACADOS DEL MENÚ ================= */
+.nav button[data-view="log"]{background:#FFD54A;color:#2B2100;font-weight:600;}
+.nav button[data-view="notas"]{background:#FF9F6E;color:#3A1500;font-weight:600;}
+.nav button[data-view="log"]:hover{background:#FFE07A;color:#2B2100;}
+.nav button[data-view="notas"]:hover{background:#FFB48D;color:#3A1500;}
+.nav button[data-view="log"].active,.nav button[data-view="notas"].active{box-shadow:inset 0 0 0 3px #fff;}
+.nav button[data-view="notas"] .badge{margin-left:auto;}
+.nav button[data-view="notas"] .nav-label{white-space:normal;line-height:1.25;}
+.sidebar-collapsed .nav button[data-view="log"]:after,.sidebar-collapsed .nav button[data-view="notas"]:after{background:transparent;color:inherit;}
+
+.app-version{padding:0 14px 10px;font-size:11.5px;color:#FFD54A;}
+.sidebar-collapsed .app-version{font-size:0;text-align:center;padding:0 4px 8px;}
+.sidebar-collapsed .app-version:after{content:attr(data-corta);font-size:11px;}
+
+/* ================= NOTAS Y PENDIENTES ================= */
+.np-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start;}
+.pen-box{background:#FFF6D6;border:1px solid #EBCB62;border-radius:8px;padding:14px;box-shadow:var(--shadow);}
+.pen-box h3{margin:0 0 10px;font-size:14px;}
+.pen-add{display:flex;flex-direction:column;gap:8px;margin-bottom:10px;}
+.pen-add textarea,.pen-add input[type=date]{border:1px solid var(--line);border-radius:var(--radius);padding:7px 10px;background:var(--surface);}
+.pen-add textarea{width:100%;resize:vertical;min-height:38px;}
+.pen-add-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px;}
+.pen-add-row label{display:flex;gap:5px;align-items:center;}
+.pen-add-row .btn{margin-left:auto;}
+.pen-item{display:flex;gap:9px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-top:6px;}
+.pen-item.is-first{border-color:var(--red);border-width:2px;}
+.pen-item input{width:18px;height:18px;margin-top:1px;flex:none;accent-color:var(--accent);cursor:pointer;}
+.pen-text{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;}
+.pen-meta{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;}
+.pen-item.is-done .pen-text{text-decoration:line-through;color:var(--ink-soft);}
+.pen-item button{background:none;border:none;color:var(--ink-soft);padding:0 2px;flex:none;}
+.pen-item button.pen-star{font-size:16px;line-height:1.2;}
+.pen-item.is-first button.pen-star{color:var(--red);}
+.pen-done{margin-top:12px;font-size:12.5px;}
+.pen-done summary{cursor:pointer;color:var(--ink-soft);}
+@media(max-width:1000px){.np-grid{grid-template-columns:minmax(0,1fr);}.np-grid .pen-box{order:-1;}}
 
 /* ================= MODAL ================= */
 .overlay{position:fixed;inset:0;background:rgba(20,24,34,.42);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:5vh 16px;overflow:auto;}
@@ -572,22 +608,24 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
       <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="Contraer menú" aria-expanded="true" title="Contraer menú"><span aria-hidden="true">‹</span></button>
     </div>
     <nav class="nav">
-      <button data-view="gantt" class="active"><span class="dot"></span><span class="nav-label">Gantt</span></button>
+      <button data-view="log" class="active"><span class="dot"></span><span class="nav-label">Bitácora</span></button>
+      <button data-view="notas"><span class="dot"></span><span class="nav-label">Notas y pendientes</span><span id="penBadge" class="badge atrasado" style="display:none"></span></button>
+      <button data-view="gantt"><span class="dot"></span><span class="nav-label">Gantt</span></button>
       <button data-view="kanban"><span class="dot"></span><span class="nav-label">Tablero</span></button>
       <button data-view="table"><span class="dot"></span><span class="nav-label">Listado</span></button>
       <button data-view="team"><span class="dot"></span><span class="nav-label">Equipo</span></button>
-      <button data-view="log"><span class="dot"></span><span class="nav-label">Bitácora</span></button>
       <button data-view="indicators"><span class="dot"></span><span class="nav-label">Indicadores</span></button>
       <button data-view="dashboard"><span class="dot"></span><span class="nav-label">Dashboard</span></button>
       <button data-view="stock"><span class="dot"></span><span class="nav-label">Stock y remitos</span></button>
       <button data-view="control-remitos"><span class="dot"></span><span class="nav-label">Control de remitos</span></button>
       <button data-view="plantilla"><span class="dot"></span><span class="nav-label">Plantilla de relevamiento</span></button>
       <button data-view="alertas"><span class="dot"></span><span class="nav-label">Alertas</span><span id="altBadge" class="badge atrasado" style="display:none"></span></button>
-      <button data-view="notas"><span class="dot"></span><span class="nav-label">Notas</span></button>
       <button data-view="disenos"><span class="dot"></span><span class="nav-label">Diseños 3D</span></button>
       <button data-view="links"><span class="dot"></span><span class="nav-label">Links</span></button>
     </nav>
     <div class="sync-status" id="syncStatus"><span class="sync-dot" id="syncDot"></span><span id="syncText">Sincronización no configurada</span></div>
+    <!-- Cambiar este número en cada subida -->
+    <div class="app-version" data-corta="v1">Versión 1 · 09/12/2026</div>
     <div class="sidebar-foot" style="flex-wrap:wrap;">
       <button id="syncBtn" style="width:100%;margin-bottom:6px;">⚙ Sincronización</button>
       <button id="exportExcelBtn" style="width:100%;margin-bottom:6px;">📊 Exportar a Excel</button>
@@ -599,7 +637,7 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
 
   <div class="main">
     <div class="topbar">
-      <h1 id="viewTitle">Diagrama de Gantt</h1>
+      <h1 id="viewTitle">Bitácora semanal</h1>
       <div class="stats" id="topStats"></div>
     </div>
     <div class="view" id="view"></div>
@@ -1063,7 +1101,7 @@ function initSyncUI(){
 }
 
 let state = normalize(load());
-let currentView = "gantt";
+let currentView = "log";
 let dayWidth = 30;
 let ganttRangePad = 0;
 let editingTaskId = null;
@@ -1104,7 +1142,7 @@ document.querySelectorAll(".nav button").forEach(btn=>{
     document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
     btn.classList.add("active");
     currentView = btn.dataset.view;
-const titles = {gantt:"Diagrama de Gantt", kanban:"Tablero", table:"Listado de tareas", team:"Equipo", log:"Bitácora semanal", indicators:"Registro de indicadores", dashboard:"Dashboard de indicadores", stock:"Stock y remitos", "control-remitos":"Control de remitos", plantilla:"Plantilla de relevamiento", alertas:"Alertas de integridad", notas:"Notas", disenos:"Diseños 3D", links:"Links y accesos"};
+const titles = {gantt:"Diagrama de Gantt", kanban:"Tablero", table:"Listado de tareas", team:"Equipo", log:"Bitácora semanal", indicators:"Registro de indicadores", dashboard:"Dashboard de indicadores", stock:"Stock y remitos", "control-remitos":"Control de remitos", plantilla:"Plantilla de relevamiento", alertas:"Alertas de integridad", notas:"Notas y pendientes", disenos:"Diseños 3D", links:"Links y accesos"};
     el("viewTitle").textContent = titles[currentView];
     render();
   });
@@ -1115,7 +1153,15 @@ el("projectName").addEventListener("input", e=>{
   save();
 });
 
+function updatePenBadge(){
+  const n = (state.pendientes||[]).filter(p=>!p.hecho).length;
+  const badge = el("penBadge");
+  badge.textContent = n;
+  badge.style.display = n ? "" : "none";
+}
+
 function updateTopStats(){
+  updatePenBadge();
   const total = state.tasks.length;
   const done = state.tasks.filter(t=>t.status==="completado").length;
   const late = state.tasks.filter(t=>computeStatus(t)==="atrasado").length;
@@ -1555,16 +1601,19 @@ function initials(name){
 
 /* ================= BITÁCORA SEMANAL ================= */
 let expandedWeeks = new Set();
+let logAutoOpened = "";
 
 function renderLog(){
   if(!state.weeklyLog) state.weeklyLog = {};
   if(!state.logWeeks || !state.logWeeks.length){
-    state.logWeeks = ["2026-09-14"];
-    save();
+    state.logWeeks = ["2026-09-14"]; // sin save(): se guarda recién cuando se escribe algo
   }
 
-  let html = "";
-  state.logWeeks.forEach(mondayStr=>{
+  const weeks = state.logWeeks.slice().sort().reverse(); // la más nueva arriba
+  if(logAutoOpened !== weeks[0]){ expandedWeeks.add(weeks[0]); logAutoOpened = weeks[0]; }
+
+  let html = `<button class="btn accent small" id="addWeekBtn" style="margin-bottom:12px;">+ Agregar semana</button>`;
+  weeks.forEach(mondayStr=>{
     const monday = parseDate(mondayStr);
     const saturday = new Date(monday.getTime() + 5*DAY);
     const isOpen = expandedWeeks.has(mondayStr);
@@ -1588,7 +1637,6 @@ function renderLog(){
     }
     html += `</div>`;
   });
-  html += `<button class="btn accent small" id="addWeekBtn">+ Agregar semana</button>`;
 
   viewEl.innerHTML = html;
 
@@ -1628,7 +1676,7 @@ function renderLog(){
   });
 
   el("addWeekBtn").onclick = ()=>{
-    const last = state.logWeeks[state.logWeeks.length-1];
+    const last = state.logWeeks.slice().sort().pop();
     const next = fmtDate(new Date(parseDate(last).getTime() + 7*DAY));
     state.logWeeks.push(next);
     expandedWeeks.add(next);
@@ -2067,7 +2115,7 @@ function escapeHtml(str){
 function escapeAttr(str){ return escapeHtml(str); }
 
 /* ================= INDICADORES ================= */
-function normalize(s){ s.indicators = s.indicators || []; s.tasks = s.tasks || []; s.stages = s.stages || []; s.members = s.members || []; s.remitos = s.remitos || []; s.movs = s.movs || []; s.conteos = s.conteos || []; s.notas = Array.isArray(s.notas) ? s.notas : []; s.disenos = Array.isArray(s.disenos) ? s.disenos : []; s.links = Array.isArray(s.links) ? s.links : []; return s; }
+function normalize(s){ s.indicators = s.indicators || []; s.tasks = s.tasks || []; s.stages = s.stages || []; s.members = s.members || []; s.remitos = s.remitos || []; s.movs = s.movs || []; s.conteos = s.conteos || []; s.notas = Array.isArray(s.notas) ? s.notas : []; s.pendientes = Array.isArray(s.pendientes) ? s.pendientes : []; s.disenos = Array.isArray(s.disenos) ? s.disenos : []; s.links = Array.isArray(s.links) ? s.links : []; return s; }
 
 const N = v => parseFloat(v) || 0;
 const toMin = t => { if(!t) return null; const [h,m] = t.split(":").map(Number); return h*60+m; };
@@ -3582,6 +3630,98 @@ function xlDrawBusq(){
 /* ================= NOTAS ================= */
 let editingNoteId = null;
 const noteFilters = { date: "", search: "" };
+const penDraft = { texto: "", fecha: "", primero: false };
+let penDoneOpen = false;
+
+function penItemHtml(p){
+  const hoy = todayStr();
+  let when = "";
+  if(p.hecho) when = p.hechoEl ? `<span class="badge completado">Listo ${fa(p.hechoEl)}</span>` : "";
+  else if(p.fecha) when = p.fecha < hoy ? `<span class="badge atrasado">Atrasado · ${fa(p.fecha)}</span>`
+    : p.fecha === hoy ? `<span class="badge en_curso">Hoy</span>`
+    : `<span class="badge pendiente">Para el ${fa(p.fecha)}</span>`;
+  const first = p.primero && !p.hecho;
+  const meta = (first ? `<span class="badge atrasado">Primero</span>` : "") + when;
+  return `<div class="pen-item ${p.hecho?"is-done":""} ${first?"is-first":""}" data-id="${p.id}">
+    <input type="checkbox" class="pen-check" ${p.hecho?"checked":""} title="Marcar como listo" aria-label="Marcar como listo">
+    <div style="flex:1;min-width:0;"><div class="pen-text">${escapeHtml(p.texto||"")}</div>${meta?`<div class="pen-meta">${meta}</div>`:""}</div>
+    ${p.hecho ? "" : `<button type="button" class="pen-star" title="${p.primero?"Quitar de primero":"Hacer primero"}" aria-label="Hacer primero">${p.primero?"★":"☆"}</button>`}
+    <button type="button" class="pen-del" title="Eliminar" aria-label="Eliminar">✕</button>
+  </div>`;
+}
+
+function pendientesHtml(){
+  const todos = state.pendientes || [];
+  const abiertos = todos.filter(p=>!p.hecho).sort((a,b)=>
+    (b.primero?1:0)-(a.primero?1:0) || (a.fecha||"9999").localeCompare(b.fecha||"9999") || (a.createdAt||0)-(b.createdAt||0));
+  const hechos = todos.filter(p=>p.hecho).sort((a,b)=>(b.hechoAt||0)-(a.hechoAt||0));
+  return `<div class="pen-box">
+    <h3>Para no olvidar (${abiertos.length})</h3>
+    <div class="pen-add">
+      <textarea id="penText" rows="2" placeholder="Anotar algo que tengo que hacer...">${escapeHtml(penDraft.texto)}</textarea>
+      <div class="pen-add-row">
+        <label>Para el <input type="date" id="penDate" value="${escapeAttr(penDraft.fecha)}"></label>
+        <label><input type="checkbox" id="penFirst" ${penDraft.primero?"checked":""}> Primero</label>
+        <button type="button" class="btn accent small" id="penAdd">Agregar</button>
+      </div>
+    </div>
+    ${abiertos.map(penItemHtml).join("") || `<div style="font-size:12.5px;color:var(--ink-soft);">No tenés nada pendiente.</div>`}
+    ${hechos.length ? `<details class="pen-done" ${penDoneOpen?"open":""}><summary>Listos (${hechos.length})</summary>${hechos.map(penItemHtml).join("")}</details>` : ""}
+  </div>`;
+}
+
+function bindPendientes(){
+  const redraw = ()=>{ save(); updatePenBadge(); renderNotas(); };
+  el("penText").oninput = e=>{ penDraft.texto = e.target.value; };
+  el("penDate").onchange = e=>{ penDraft.fecha = e.target.value; };
+  el("penFirst").onchange = e=>{ penDraft.primero = e.target.checked; };
+  const add = ()=>{
+    const texto = el("penText").value.trim();
+    if(!texto){ el("penText").focus(); return; }
+    state.pendientes.push({id:uid(), texto, fecha:el("penDate").value, primero:el("penFirst").checked, hecho:false, createdAt:Date.now()});
+    penDraft.texto = ""; penDraft.fecha = ""; penDraft.primero = false;
+    redraw();
+  };
+  el("penAdd").onclick = add;
+  el("penText").onkeydown = e=>{ if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); add(); } };
+
+  const done = viewEl.querySelector(".pen-done");
+  if(done) done.ontoggle = ()=>{ penDoneOpen = done.open; };
+
+  viewEl.querySelectorAll(".pen-item").forEach(row=>{
+    const find = ()=> state.pendientes.find(p=>p.id===row.dataset.id);
+    row.querySelector(".pen-check").onchange = e=>{
+      const p = find(); if(!p) return;
+      p.hecho = e.target.checked;
+      p.hechoAt = p.hecho ? Date.now() : 0;
+      p.hechoEl = p.hecho ? todayStr() : "";
+      redraw();
+    };
+    const star = row.querySelector(".pen-star");
+    if(star) star.onclick = ()=>{ const p = find(); if(!p) return; p.primero = !p.primero; redraw(); };
+    row.querySelector(".pen-del").onclick = ()=>{
+      if(!confirm("¿Eliminar este pendiente?")) return;
+      state.pendientes = state.pendientes.filter(p=>p.id!==row.dataset.id);
+      redraw();
+    };
+  });
+
+  viewEl.querySelectorAll(".note-to-pen").forEach(btn=>{
+    btn.onclick = e=>{
+      e.stopPropagation();
+      const n = (state.notas||[]).find(x=>x.id===btn.dataset.id); if(!n) return;
+      // Si hay texto marcado dentro de esa nota se usa eso; si no, la nota entera
+      const sel = window.getSelection();
+      const marcado = sel && sel.anchorNode && btn.closest(".note-card").contains(sel.anchorNode) ? sel.toString().trim() : "";
+      const texto = marcado || (n.texto||"").trim();
+      if(!texto){ alert("Esa nota está vacía."); return; }
+      penDraft.texto = texto;
+      el("penText").value = texto;
+      el("penText").focus();
+      el("penText").scrollIntoView({block:"nearest"});
+    };
+  });
+}
 
 const dayNamesFull = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
 function fmtDayTitle(dateStr){
@@ -3653,6 +3793,7 @@ function renderNotas(){
               ${isToday ? `<span class="badge en_curso">Hoy</span>` : ''}
             </div>
             <div style="display:flex;gap:6px;align-items:center;">
+              <button class="btn ghost small note-to-pen" data-id="${n.id}" title="Copiar a pendientes (si marcás una parte del texto, copia solo esa parte)">Pasar a pendiente →</button>
               <button class="btn ghost small edit-note" data-id="${n.id}" title="Editar nota" style="display:inline-flex;align-items:center;gap:5px;">
                 <span>✏️</span><span>Editar</span>
               </button>
@@ -3666,7 +3807,8 @@ function renderNotas(){
     html += `</div>`;
   }
 
-  viewEl.innerHTML = html;
+  viewEl.innerHTML = `<div class="np-grid"><div style="min-width:0;">${html}</div>${pendientesHtml()}</div>`;
+  bindPendientes();
 
   if(el("addNoteBtn")) el("addNoteBtn").onclick = ()=> openNoteModal(null);
   if(el("addFirstNote")) el("addFirstNote").onclick = ()=> openNoteModal(null);
@@ -3675,7 +3817,18 @@ function renderNotas(){
     el("noteFilterDate").onchange = (e)=>{ noteFilters.date = e.target.value; renderNotas(); };
   }
   if(el("noteFilterSearch")){
-    el("noteFilterSearch").oninput = (e)=>{ noteFilters.search = e.target.value; renderNotas(); };
+    // Al redibujar se reemplaza el cuadro: se le devuelve el cursor en el mismo lugar
+    const buscar = (e)=>{
+      if(e.isComposing) return;
+      const pos = e.target.selectionStart;
+      noteFilters.search = e.target.value;
+      renderNotas();
+      const box = el("noteFilterSearch");
+      box.focus();
+      box.setSelectionRange(pos, pos);
+    };
+    el("noteFilterSearch").oninput = buscar;
+    el("noteFilterSearch").addEventListener("compositionend", buscar);
   }
   if(el("clearNoteFilters")){
     el("clearNoteFilters").onclick = ()=>{ noteFilters.date = ""; noteFilters.search = ""; renderNotas(); };
@@ -3705,6 +3858,7 @@ function renderNotas(){
   viewEl.querySelectorAll(".note-card").forEach(card => {
     card.onclick = (e)=>{
       if(e.target.closest("button")) return;
+      if(String(window.getSelection()).trim()) return; // está marcando texto
       openNoteModal(card.dataset.noteId);
     };
   });
