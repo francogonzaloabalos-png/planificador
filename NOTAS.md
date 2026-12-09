@@ -24,3 +24,4 @@ La página publicada es `index.html` (GitHub Pages).
 - Sin probar: instalación real en celular y PC.
 - Versión 7: nuevo ícono de la aplicación (casillas con barras de colores, fondo azul). Las otras propuestas de ícono quedan fuera del repo, en la carpeta de pruebas.
 - Versión 8: en iPhone, "Instalar aplicación" explica los pasos de Safari (con una flecha hacia Compartir) y, si se abrió en Chrome, ofrece "Copiar link" para pegarlo en Safari. Apple no permite instalar con un solo botón.
+- Versión 9: los botones de modo claro/oscuro (🌙/☀️) e Instalar (📲) pasaron a la barra de arriba, a la derecha del título, en PC y celular. El de instalar se oculta si ya se usa como aplicación. "Personalizar" queda solo con el orden de pestañas; las instrucciones de instalación salen en una ventana propia.

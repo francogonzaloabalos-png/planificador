@@ -654,6 +654,11 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
 .ios-hint-arrow{color:#FFD54A;text-shadow:0 1px 4px rgba(0,0,0,.5);font-size:26px;line-height:1;animation:iosrebote 1s infinite;}
 @keyframes iosrebote{0%,100%{transform:translateY(0);}50%{transform:translateY(6px);}}
 @media(max-width:768px){
+  .topbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;}
+  .topbar .top-right{display:contents;}
+  .topbar h1{grid-column:1;grid-row:1;}
+  .topbar .top-actions{grid-column:2;grid-row:1;}
+  .topbar .stats{grid-column:1 / -1;grid-row:2;}
   .fab{right:14px;bottom:calc(80px + env(safe-area-inset-bottom));}
   .toast{bottom:calc(146px + env(safe-area-inset-bottom));}
 }
@@ -661,6 +666,12 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
 .seg button{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-weight:600;}
 .seg button.is-on{background:var(--accent);border-color:var(--accent);color:#fff;}
 .pref-row{display:flex;gap:8px;flex-wrap:wrap;}
+.top-right{display:flex;align-items:center;gap:16px;}
+.top-actions{display:flex;gap:6px;}
+.top-btn{height:34px;min-width:34px;padding:0 9px;display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-size:16px;line-height:1;cursor:pointer;}
+.top-btn:hover{background:var(--bg);}
+.top-btn[hidden]{display:none;}
+.top-btn-txt{font-size:12.5px;font-weight:600;}
 .pref-item{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;margin-bottom:5px;}
 .pref-name{flex:1;min-width:0;}
 .pref-item label{display:flex;gap:5px;align-items:center;font-size:12px;color:var(--ink-soft);}
@@ -717,7 +728,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
     </nav>
     <div class="sync-status" id="syncStatus"><span class="sync-dot" id="syncDot"></span><span id="syncText">Sincronización no configurada</span></div>
     <!-- Cambiar este número en cada subida -->
-    <div class="app-version" data-corta="v8">Versión 8 · 09/12/2026</div>
+    <div class="app-version" data-corta="v9">Versión 9 · 09/12/2026</div>
     <div class="sidebar-foot" style="flex-wrap:wrap;">
       <button id="prefBtn" style="width:100%;margin-bottom:6px;">🎨 Personalizar</button>
       <button id="syncBtn" style="width:100%;margin-bottom:6px;">⚙ Sincronización</button>
@@ -731,7 +742,13 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
   <div class="main">
     <div class="topbar">
       <h1 id="viewTitle">Bitácora semanal</h1>
-      <div class="stats" id="topStats"></div>
+      <div class="top-right">
+        <div class="stats" id="topStats"></div>
+        <div class="top-actions">
+          <button type="button" class="top-btn" id="installBtn" title="Instalar aplicación" aria-label="Instalar aplicación">📲<span class="top-btn-txt">Instalar</span></button>
+          <button type="button" class="top-btn" id="themeBtn" aria-label="Cambiar entre modo claro y oscuro"></button>
+        </div>
+      </div>
     </div>
     <div class="view" id="view"></div>
     <section class="view" id="cr-view" aria-label="Control de remitos" hidden>
@@ -979,13 +996,20 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
   </div>
 </div>
 
-<!-- Personalizar: tema, instalar y pestañas -->
+<!-- Cómo instalar -->
+<div class="overlay" id="installOverlay">
+  <div class="modal" style="width:420px;">
+    <div class="mtitle"><span>Instalar aplicación</span><button id="installClose" type="button">&times;</button></div>
+    <div class="mbody"><div class="pen-hint" id="installMsg" style="line-height:1.6;"></div></div>
+    <div class="mfoot"><button class="btn accent" id="installOk" type="button">Entendido</button></div>
+  </div>
+</div>
+
+<!-- Personalizar: pestañas del menú -->
 <div class="overlay" id="prefOverlay">
   <div class="modal" style="width:520px;">
     <div class="mtitle"><span>Personalizar</span><button id="prefClose" type="button">&times;</button></div>
     <div class="mbody">
-      <div class="pref-row"><button type="button" class="btn ghost" id="themeBtn"></button><button type="button" class="btn ghost" id="installBtn">📲 Instalar aplicación</button></div>
-      <div class="pen-hint" id="installMsg" style="display:none;"></div>
       <div style="font-weight:600;">Pestañas</div>
       <div style="font-size:12.5px;color:var(--ink-soft);">Ordenalas con las flechas. Marcá hasta 4 para la barra de abajo del celular.</div>
       <div id="prefList"></div>
@@ -4345,7 +4369,8 @@ function esOscuro(){ return document.documentElement.dataset.theme==="dark"; }
 function applyTheme(oscuro){
   if(oscuro) document.documentElement.dataset.theme = "dark";
   else delete document.documentElement.dataset.theme;
-  el("themeBtn").textContent = oscuro ? "☀️ Modo claro" : "🌙 Modo oscuro";
+  el("themeBtn").textContent = oscuro ? "☀️" : "🌙";
+  el("themeBtn").title = oscuro ? "Pasar a modo claro" : "Pasar a modo oscuro";
   document.querySelector('meta[name="theme-color"]').content = oscuro ? "#0F131C" : "#1C2333";
   if(window.Chart){
     Chart.defaults.color = oscuro ? "#C3CADA" : "#666";
@@ -4359,7 +4384,7 @@ el("themeBtn").onclick = ()=>{
   applyTheme(oscuro);
   if(currentView==="dashboard") render();
 };
-el("prefBtn").onclick = ()=>{ el("installMsg").style.display = "none"; renderPrefList(); el("prefOverlay").classList.add("show"); };
+el("prefBtn").onclick = ()=>{ renderPrefList(); el("prefOverlay").classList.add("show"); };
 el("prefClose").onclick = el("prefDone").onclick = ()=>el("prefOverlay").classList.remove("show");
 el("prefReset").onclick = ()=>{ menuPrefs = {orden:MENU_ORIGINAL.slice(), abajo:["log","notas"]}; menuChanged(); };
 
@@ -4367,9 +4392,23 @@ el("prefReset").onclick = ()=>{ menuPrefs = {orden:MENU_ORIGINAL.slice(), abajo:
 let installPrompt = null;
 window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); installPrompt = e; });
 window.addEventListener("appinstalled", ()=>{ installPrompt = null; toast("Aplicación instalada"); });
+const yaInstalada = ()=>window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+if(yaInstalada()) el("installBtn").hidden = true;
+let flechaPendiente = false;
+const cerrarInstalar = ()=>{
+  el("installOverlay").classList.remove("show");
+  if(flechaPendiente){
+    flechaPendiente = false;
+    const h = el("iosHint"); h.classList.add("show");
+    setTimeout(()=>h.classList.remove("show"), 9000);
+  }
+};
+el("installClose").onclick = el("installOk").onclick = cerrarInstalar;
 el("installBtn").onclick = async ()=>{
   const msg = el("installMsg");
-  const decir = t=>{ msg.textContent = t; msg.style.display = ""; };
+  const mostrar = ()=>el("installOverlay").classList.add("show");
+  const decir = t=>{ msg.textContent = t; mostrar(); };
+  flechaPendiente = false;
   if(window.matchMedia("(display-mode: standalone)").matches || navigator.standalone) return decir("Ya la estás usando como aplicación.");
   if(installPrompt){
     const p = installPrompt; installPrompt = null;
@@ -4383,7 +4422,7 @@ el("installBtn").onclick = async ()=>{
     const esIpad = /ipad/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     if(/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//i.test(ua)){
       msg.innerHTML = '<b>En iPhone solo se instala desde Safari.</b><br>1. Tocá <b>Copiar link</b>.<br>2. Abrí <b>Safari</b> y pegalo en la barra de arriba.<br>3. Ahí tocá <b>Instalar aplicación</b> otra vez.<div style="margin-top:8px;"><button type="button" class="btn" id="copyLinkBtn">Copiar link</button></div>';
-      msg.style.display = "";
+      mostrar();
       el("copyLinkBtn").onclick = async ()=>{
         const url = location.href.split("#")[0];
         try{ await navigator.clipboard.writeText(url); toast("Link copiado"); }
@@ -4392,12 +4431,8 @@ el("installBtn").onclick = async ()=>{
       return;
     }
     msg.innerHTML = '<b>Para instalarla en iPhone:</b><br>1. Tocá <b>Compartir</b> ' + (esIpad ? '(arriba a la derecha)' : '(el cuadrado con flecha, abajo en el centro)') + '.<br>2. Deslizá y tocá <b>Agregar a inicio</b>.<br>3. Tocá <b>Agregar</b>.';
-    msg.style.display = "";
-    if(!esIpad){
-      el("prefOverlay").classList.remove("show");
-      const h = el("iosHint"); h.classList.add("show");
-      setTimeout(()=>h.classList.remove("show"), 9000);
-    }
+    mostrar();
+    flechaPendiente = !esIpad;   // al cerrar esta ventana, una flecha señala el botón Compartir
     return;
   }
   decir("Abrí el menú del navegador (⋮) y elegí \"Instalar aplicación\" o \"Agregar a la pantalla principal\". Si no aparece, puede que ya esté instalada.");
