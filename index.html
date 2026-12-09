@@ -728,7 +728,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
     </nav>
     <div class="sync-status" id="syncStatus"><span class="sync-dot" id="syncDot"></span><span id="syncText">Sincronización no configurada</span></div>
     <!-- Cambiar este número en cada subida -->
-    <div class="app-version" data-corta="v11">Versión 11 · 09/12/2026</div>
+    <div class="app-version" data-corta="v12">Versión 12 · 09/12/2026</div>
     <div class="sidebar-foot" style="flex-wrap:wrap;">
       <button id="prefBtn" style="width:100%;margin-bottom:6px;">🎨 Personalizar</button>
       <button id="syncBtn" style="width:100%;margin-bottom:6px;">⚙ Sincronización</button>
@@ -745,7 +745,6 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
       <div class="top-right">
         <div class="stats" id="topStats"></div>
         <div class="top-actions">
-          <button type="button" class="top-btn" id="uninstallBtn" title="Cómo desinstalar la aplicación" aria-label="Cómo desinstalar la aplicación" hidden>🗑️<span class="top-btn-txt">Desinstalar</span></button>
           <button type="button" class="top-btn" id="installBtn" title="Instalar aplicación" aria-label="Instalar aplicación">📲<span class="top-btn-txt">Instalar</span></button>
           <button type="button" class="top-btn" id="themeBtn" aria-label="Cambiar entre modo claro y oscuro"></button>
         </div>
@@ -1014,6 +1013,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
       <div style="font-weight:600;">Pestañas</div>
       <div style="font-size:12.5px;color:var(--ink-soft);">Ordenalas con las flechas. Marcá hasta 4 para la barra de abajo del celular.</div>
       <div id="prefList"></div>
+      <div style="text-align:center;margin-top:6px;"><button type="button" id="uninstallBtn" hidden style="background:none;border:none;color:var(--ink-soft);font-size:12px;text-decoration:underline;cursor:pointer;padding:6px;">Desinstalar la aplicación</button></div>
     </div>
     <div class="mfoot">
       <button class="btn ghost" id="prefReset" type="button">Volver al orden original</button>
@@ -4400,6 +4400,7 @@ if(yaInstalada()) marcarInstalada();
 window.addEventListener("appinstalled", marcarInstalada);
 // Una página no puede desinstalarse sola: este botón solo explica dónde está la opción en cada navegador.
 el("uninstallBtn").onclick = ()=>{
+  el("prefOverlay").classList.remove("show");
   const ua = navigator.userAgent;
   let pasos;
   if(/iphone|ipad|ipod/i.test(ua)) pasos = '1. Mantené apretado el ícono <b>Planificador</b> en tu pantalla.<br>2. Tocá <b>Eliminar app</b>.';
