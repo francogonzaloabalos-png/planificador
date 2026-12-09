@@ -290,6 +290,12 @@ table.data tbody tr:hover{background:var(--line-soft);cursor:pointer;}
 
 .app-version{padding:0 14px 10px;font-size:11.5px;color:#FFD54A;}
 .sidebar-collapsed .app-version{font-size:0;text-align:center;padding:0 4px 8px;}
+.app-version-row{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;padding-right:12px;}
+.app-version-row .app-version{padding-right:0;}
+.upd-btn{background:none;border:1px solid rgba(255,213,74,.45);color:#FFD54A;border-radius:999px;font-size:11px;line-height:1;padding:3px 9px;cursor:pointer;white-space:nowrap;}
+.upd-btn:hover{background:rgba(255,213,74,.15);}
+.sidebar-collapsed .app-version-row{flex-direction:column;align-items:center;padding:0 0 8px;gap:2px;}
+.sidebar-collapsed .upd-txt{display:none;}
 .sidebar-collapsed .app-version:after{content:attr(data-corta);font-size:11px;}
 
 /* ================= NOTAS Y PENDIENTES ================= */
@@ -626,6 +632,8 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
   .nav button.en-barra{display:none;}
   .sidebar-collapsed .app-version{font-size:11.5px;text-align:left;padding:0 14px 10px;}
   .sidebar-collapsed .app-version:after{display:none;}
+  .sidebar-collapsed .app-version-row{flex-direction:row;align-items:flex-start;padding:0 12px 10px 0;gap:6px;}
+  .sidebar-collapsed .upd-txt{display:inline;}
   .mob-close{display:grid;place-items:center;position:absolute;right:10px;top:8px;width:38px;height:38px;border:1px solid rgba(255,255,255,.18);border-radius:8px;background:rgba(255,255,255,.08);color:#fff;font-size:16px;}
   .mob-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;position:fixed;left:0;right:0;bottom:0;z-index:41;background:var(--ink);padding:6px 8px calc(6px + env(safe-area-inset-bottom));}
   .mob-bar button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;background:none;border:2px solid transparent;border-radius:10px;color:#fff;font-size:12px;font-weight:600;}
@@ -648,6 +656,9 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
 .view{padding-bottom:90px;}
 .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);z-index:60;background:#1C2333;color:#fff;border-radius:999px;padding:9px 18px;font-size:13px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s;}
 .toast.show{opacity:1;}
+.update-bar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:80;display:none;align-items:center;gap:12px;background:#1C2333;color:#fff;border-radius:999px;padding:6px 6px 6px 16px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap;}
+.update-bar.show{display:flex;}
+.update-bar button{border:none;border-radius:999px;background:#FFD54A;color:#1C2333;font-weight:700;font-size:13px;padding:7px 14px;cursor:pointer;}
 .ios-hint{position:fixed;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom));z-index:70;display:none;flex-direction:column;align-items:center;gap:2px;}
 .ios-hint.show{display:flex;}
 .ios-hint-box{background:#1C2333;color:#fff;border-radius:12px;padding:10px 16px;font-size:14px;line-height:1.5;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.35);}
@@ -728,7 +739,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
     </nav>
     <div class="sync-status" id="syncStatus"><span class="sync-dot" id="syncDot"></span><span id="syncText">Sincronización no configurada</span></div>
     <!-- Cambiar este número en cada subida -->
-    <div class="app-version" data-corta="v12">Versión 12 · 09/12/2026</div>
+    <div class="app-version-row"><div class="app-version" data-corta="v14">Versión 14 · 09/12/2026</div><button type="button" class="upd-btn" id="updateBtn" title="Buscar una versión nueva" aria-label="Buscar actualización">🔄<span class="upd-txt"> Actualizar</span></button></div>
     <div class="sidebar-foot" style="flex-wrap:wrap;">
       <button id="prefBtn" style="width:100%;margin-bottom:6px;">🎨 Personalizar</button>
       <button id="syncBtn" style="width:100%;margin-bottom:6px;">⚙ Sincronización</button>
@@ -975,6 +986,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
 <!-- Botón + para anotar desde cualquier pantalla -->
 <button type="button" class="fab" id="fab" aria-label="Anotar rápido" title="Anotar rápido">+</button>
 <div class="toast" id="toast" role="status"></div>
+<div class="update-bar" id="updateBar" role="status"><span>Hay una versión nueva</span><button type="button" id="updateNow">Actualizar</button></div>
 <div class="ios-hint" id="iosHint" role="status" onclick="this.classList.remove('show')"><div class="ios-hint-box">1. Tocá <b>Compartir</b><br>2. Elegí <b>Agregar a inicio</b></div><div class="ios-hint-arrow">▼</div></div>
 <div class="overlay" id="quickOverlay">
   <div class="modal" style="width:520px;">
@@ -4455,6 +4467,37 @@ el("installBtn").onclick = async ()=>{
   decir("Abrí el menú del navegador (⋮) y elegí \"Instalar aplicación\" o \"Agregar a la pantalla principal\". Si no aparece, puede que ya esté instalada.");
 };
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+/* ================= ACTUALIZAR A LA ÚLTIMA VERSIÓN ================= */
+const versionActual = ()=>parseInt(String(document.querySelector(".app-version").dataset.corta).replace(/\D/g,""),10) || 0;
+const paginaBase = ()=>location.href.split("#")[0].split("?")[0];
+async function versionPublicada(){
+  try{
+    const r = await fetch(paginaBase() + "?v=" + Date.now(), {cache:"no-store"});
+    if(!r.ok) return null;
+    const m = (await r.text()).match(/data-corta="v(\d+)"/);
+    return m ? parseInt(m[1],10) : null;
+  }catch(e){ return null; }
+}
+async function recargarLimpio(){
+  try{
+    if("serviceWorker" in navigator) for(const reg of await navigator.serviceWorker.getRegistrations()) await reg.unregister();
+    if(window.caches) for(const k of await caches.keys()) await caches.delete(k);
+  }catch(e){}
+  location.replace(paginaBase() + "?u=" + Date.now());   // los datos guardados no se tocan
+}
+async function buscarActualizacion(manual){
+  const nueva = await versionPublicada();
+  if(nueva === null){ if(manual) toast("No se pudo comprobar. ¿Tenés internet?"); return; }
+  if(nueva > versionActual()){
+    if(manual){ toast("Actualizando a la versión " + nueva + "…"); setTimeout(recargarLimpio, 600); }
+    else el("updateBar").classList.add("show");
+  }else if(manual) toast("Ya tenés la última versión (" + versionActual() + ")");
+}
+el("updateBtn").onclick = ()=>{ el("prefOverlay").classList.remove("show"); buscarActualizacion(true); };
+el("updateNow").onclick = recargarLimpio;
+setTimeout(()=>buscarActualizacion(false), 3000);
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) buscarActualizacion(false); });
 
 /* ================= DISEÑOS 3D ================= */
 const EDITOR_3D_URL = "editor3d.html";   // mismo directorio que el planificador
