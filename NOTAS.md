@@ -17,3 +17,4 @@ La página publicada es `index.html` (GitHub Pages).
 - Versión 2: "Pasar a pendiente" abre una ventana con casillas ya marcadas. Un renglón vacío separa pendientes; un Enter solo sigue en el mismo. Lo que ya está pendiente aparece desmarcado.
 - Versión 3: se reemplazó "Primero" y la estrella por prioridad Alta / Media / Baja (`prioridad` en cada pendiente), igual al anotar, al pasar desde una nota y en la lista. Lo viejo marcado como Primero pasa a Alta, el resto a Media.
 - Versión 4: los cuadros de la Bitácora se agrandan solos según el texto (`autoGrow`); ya no se estiran a mano.
+- Versión 5 (solo celular, hasta 768px): barra fija abajo con Bitácora, Notas y Más (el resto del menú); Notas y Pendientes en dos pestañas. Probado simulando el tamaño, no en un teléfono real.

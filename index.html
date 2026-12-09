@@ -608,6 +608,32 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
   .row2,.ind-grid,.kpi-grid{min-width:0;}
   .btn{max-width:100%;white-space:normal;}
 }
+
+/* ================= CELULAR: barra abajo, menú en "Más" y pestañas de notas ================= */
+.mob-bar,.mob-close,.np-tabs{display:none;}
+@media(max-width:768px){
+  .shell{padding-bottom:calc(78px + env(safe-area-inset-bottom));}
+  .main{min-height:calc(100vh - 92px);}
+  .sidebar{display:none;}
+  .shell.menu-open .sidebar{display:flex;position:fixed;top:0;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom));width:auto;max-height:none;border-radius:0;z-index:40;}
+  .shell.menu-open .nav{max-height:none;min-height:0;}
+  .nav button[data-view="log"],.nav button[data-view="notas"]{display:none;}
+  .sidebar-collapsed .app-version{font-size:11.5px;text-align:left;padding:0 14px 10px;}
+  .sidebar-collapsed .app-version:after{display:none;}
+  .mob-close{display:grid;place-items:center;position:absolute;right:10px;top:8px;width:38px;height:38px;border:1px solid rgba(255,255,255,.18);border-radius:8px;background:rgba(255,255,255,.08);color:#fff;font-size:16px;}
+  .mob-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;position:fixed;left:0;right:0;bottom:0;z-index:41;background:var(--ink);padding:6px 8px calc(6px + env(safe-area-inset-bottom));}
+  .mob-bar button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;background:none;border:2px solid transparent;border-radius:10px;color:#fff;font-size:12px;font-weight:600;}
+  .mob-bar i{font-style:normal;font-size:18px;line-height:1.2;}
+  .mob-bar button.active[data-go="log"]{background:#FFD54A;color:#2B2100;}
+  .mob-bar button.active[data-go="notas"]{background:#FF9F6E;color:#3A1500;}
+  .mob-bar button.active#mobMore{background:var(--accent);}
+  .mob-bar .badge{position:absolute;top:3px;left:calc(50% + 10px);font-size:10px;padding:1px 6px;}
+  .topbar .stats.solo-pc{display:none;}
+  .np-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+  .np-tabs button{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-weight:600;}
+  .np-tabs button.is-on{background:var(--ink);border-color:var(--ink);color:#fff;}
+  .np-grid.tab-notas .pen-box,.np-grid.tab-pen .np-notes{display:none;}
+}
 </style>
 </head>
 <body>
@@ -618,6 +644,7 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
     <div class="brand">
       <div class="name"><input id="projectName" value="Proyecto sin nombre"></div>
       <div class="sub">Planificador de equipo</div>
+      <button type="button" class="mob-close" id="mobClose" aria-label="Cerrar menú">✕</button>
       <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="Contraer menú" aria-expanded="true" title="Contraer menú"><span aria-hidden="true">‹</span></button>
     </div>
     <nav class="nav">
@@ -638,7 +665,7 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
     </nav>
     <div class="sync-status" id="syncStatus"><span class="sync-dot" id="syncDot"></span><span id="syncText">Sincronización no configurada</span></div>
     <!-- Cambiar este número en cada subida -->
-    <div class="app-version" data-corta="v4">Versión 4 · 09/12/2026</div>
+    <div class="app-version" data-corta="v5">Versión 5 · 09/12/2026</div>
     <div class="sidebar-foot" style="flex-wrap:wrap;">
       <button id="syncBtn" style="width:100%;margin-bottom:6px;">⚙ Sincronización</button>
       <button id="exportExcelBtn" style="width:100%;margin-bottom:6px;">📊 Exportar a Excel</button>
@@ -659,6 +686,13 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
         style="display:block;width:100%;height:calc(100dvh - 145px);min-height:440px;border:1px solid var(--line);border-radius:8px;"></iframe>
     </section>
   </div>
+</div>
+
+<!-- Barra de abajo (solo celular) -->
+<div class="mob-bar" id="mobBar">
+  <button type="button" data-go="log" class="active"><i aria-hidden="true">📅</i>Bitácora</button>
+  <button type="button" data-go="notas"><i aria-hidden="true">📝</i>Notas<span id="mobBadge" class="badge atrasado" style="display:none"></span></button>
+  <button type="button" id="mobMore" aria-expanded="false"><i aria-hidden="true">☰</i>Más</button>
 </div>
 
 <!-- Modal: links -->
@@ -1173,7 +1207,10 @@ document.querySelectorAll(".nav button").forEach(btn=>{
     currentView = btn.dataset.view;
 const titles = {gantt:"Diagrama de Gantt", kanban:"Tablero", table:"Listado de tareas", team:"Equipo", log:"Bitácora semanal", indicators:"Registro de indicadores", dashboard:"Dashboard de indicadores", stock:"Stock y remitos", "control-remitos":"Control de remitos", plantilla:"Plantilla de relevamiento", alertas:"Alertas de integridad", notas:"Notas y pendientes", disenos:"Diseños 3D", links:"Links y accesos"};
     el("viewTitle").textContent = titles[currentView];
+    if(currentView === "notas") npTab = "notas";
+    document.querySelector(".shell").classList.remove("menu-open");
     render();
+    window.scrollTo(0,0);
   });
 });
 
@@ -1187,10 +1224,33 @@ function updatePenBadge(){
   const badge = el("penBadge");
   badge.textContent = n;
   badge.style.display = n ? "" : "none";
+  const mob = el("mobBadge");
+  mob.textContent = n;
+  mob.style.display = badge.style.display;
 }
+
+function updateMobBar(){
+  const abierto = document.querySelector(".shell").classList.contains("menu-open");
+  const cual = abierto || (currentView!=="log" && currentView!=="notas") ? "mas" : currentView;
+  el("mobBar").querySelectorAll("button").forEach(b=>b.classList.toggle("active", (b.dataset.go||"mas")===cual));
+  el("mobMore").setAttribute("aria-expanded", String(abierto));
+}
+function setMobMenu(abierto){
+  document.querySelector(".shell").classList.toggle("menu-open", abierto);
+  updateMobBar();
+}
+el("mobMore").onclick = ()=> setMobMenu(!document.querySelector(".shell").classList.contains("menu-open"));
+el("mobClose").onclick = ()=> setMobMenu(false);
+el("mobBar").querySelectorAll("button[data-go]").forEach(b=>{
+  b.onclick = ()=> document.querySelector(`.nav button[data-view="${b.dataset.go}"]`).click();
+});
+// al elegir algo del menú, se cierra
+document.querySelectorAll(".nav button, .sidebar-foot button").forEach(b=>b.addEventListener("click", ()=> setMobMenu(false)));
 
 function updateTopStats(){
   updatePenBadge();
+  updateMobBar();
+  el("topStats").classList.toggle("solo-pc", currentView==="log" || currentView==="notas");
   const total = state.tasks.length;
   const done = state.tasks.filter(t=>t.status==="completado").length;
   const late = state.tasks.filter(t=>computeStatus(t)==="atrasado").length;
@@ -3695,6 +3755,7 @@ function bindPrioButtons(root, onPick){
   });
 }
 let penDoneOpen = false;
+let npTab = "notas"; // pestaña visible en celular
 
 function penItemHtml(p){
   const hoy = todayStr();
@@ -3905,7 +3966,11 @@ function renderNotas(){
   }
 
   const tip = `<div class="pen-hint" style="margin-bottom:12px;">Para separar pendientes dejá un <b>renglón vacío</b> en la nota. Un Enter solo sigue en el mismo pendiente.</div>`;
-  viewEl.innerHTML = `<div class="np-grid"><div style="min-width:0;">${tip}${html}</div>${pendientesHtml()}</div>`;
+  const abiertos = (state.pendientes||[]).filter(p=>!p.hecho).length;
+  const tabs = `<div class="np-tabs">${[["notas","Notas"],["pen",`Pendientes (${abiertos})`]].map(([k,l])=>
+    `<button type="button" data-tab="${k}" class="${npTab===k?"is-on":""}" aria-pressed="${npTab===k}">${l}</button>`).join("")}</div>`;
+  viewEl.innerHTML = `${tabs}<div class="np-grid tab-${npTab}"><div class="np-notes" style="min-width:0;">${tip}${html}</div>${pendientesHtml()}</div>`;
+  viewEl.querySelectorAll(".np-tabs button").forEach(b=>{ b.onclick = ()=>{ npTab = b.dataset.tab; renderNotas(); }; });
   bindPendientes();
 
   if(el("addNoteBtn")) el("addNoteBtn").onclick = ()=> openNoteModal(null);
