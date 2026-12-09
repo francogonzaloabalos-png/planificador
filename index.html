@@ -333,9 +333,12 @@ table.data tbody tr:hover{background:var(--line-soft);cursor:pointer;}
 .pen-edit-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12.5px;}
 .pen-edit-row label{display:flex;gap:5px;align-items:center;}
 .pen-opc{color:var(--ink-soft);}
+.pen-clear{flex:none;background:none;border:none;color:var(--ink-soft);font-size:14px;line-height:1;padding:2px 3px;cursor:pointer;border-radius:50%;}
+.pen-clear:hover{color:var(--red);}
+.pen-clear[hidden]{display:none;}
 @media(max-width:768px){
   .pen-add-row:first-of-type,.pen-edit-row:first-of-type{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;}
-  .pen-edit-row:first-of-type .btn{grid-column:1 / -1;margin-left:0;justify-self:start;}
+  #peSinLimite{display:none;}
   .pen-fecha{display:flex;align-items:center;gap:4px;min-width:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:0 4px 0 7px;font-size:11px;color:var(--ink-soft);white-space:nowrap;}
   .pen-fecha .pen-opc,.pen-fecha .pen-el{display:none;}
   .pen-add .pen-fecha input[type=date],.pen-edit-row .pen-fecha input[type=date]{flex:1;min-width:0;width:100%;border:none;background:transparent;padding:6px 0;font-size:11.5px;color:var(--ink);}
@@ -668,7 +671,6 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
   .mob-bar button.active[data-go="log"]{background:#FFD54A;color:#2B2100;}
   .mob-bar button.active[data-go="notas"]{background:#FF9F6E;color:#3A1500;}
   .mob-bar .badge{position:absolute;top:3px;left:calc(50% + 10px);font-size:10px;padding:1px 6px;}
-  .topbar .stats.solo-pc{display:none;}
   .np-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
   .np-tabs button{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-weight:600;}
   .np-tabs button.is-on{background:var(--ink);border-color:var(--ink);color:#fff;}
@@ -764,7 +766,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
     </nav>
     <div class="sync-status" id="syncStatus"><span class="sync-dot" id="syncDot"></span><span id="syncText">Sincronización no configurada</span></div>
     <!-- Cambiar este número en cada subida -->
-    <div class="app-version-row"><div class="app-version" data-corta="v18">Versión 18 · 09/12/2026</div><button type="button" class="upd-btn" id="updateBtn" title="Buscar una versión nueva" aria-label="Buscar actualización">🔄<span class="upd-txt"> Actualizar</span></button></div>
+    <div class="app-version-row"><div class="app-version" data-corta="v19">Versión 19 · 09/12/2026</div><button type="button" class="upd-btn" id="updateBtn" title="Buscar una versión nueva" aria-label="Buscar actualización">🔄<span class="upd-txt"> Actualizar</span></button></div>
     <div class="sidebar-foot" style="flex-wrap:wrap;">
       <button id="prefBtn" style="width:100%;margin-bottom:6px;">🎨 Personalizar</button>
       <button id="syncBtn" style="width:100%;margin-bottom:6px;">⚙ Sincronización</button>
@@ -1016,7 +1018,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
       <textarea id="peText" rows="4" style="width:100%;border:1px solid var(--line);border-radius:var(--radius);padding:8px 10px;background:var(--surface);color:var(--ink);resize:vertical;"></textarea>
       <div class="pen-edit-row">
         <label class="pen-fecha">Anotado<span class="pen-el"> el</span> <input type="date" id="peDia"></label>
-        <label class="pen-fecha">Para<span class="pen-el"> el</span> <small class="pen-opc">(opcional)</small> <input type="date" id="peLimite"></label>
+        <label class="pen-fecha">Para<span class="pen-el"> el</span> <small class="pen-opc">(opcional)</small> <input type="date" id="peLimite"><button type="button" class="pen-clear" id="peLimiteClear" title="Quitar la fecha" aria-label="Quitar la fecha límite" hidden>✕</button></label>
         <button type="button" class="btn ghost small" id="peSinLimite">Sin fecha límite</button>
       </div>
       <div class="pen-edit-row" id="pePrio"><span>Prioridad</span><span id="pePrioBox"></span></div>
@@ -1396,7 +1398,22 @@ el("projectName").addEventListener("input", e=>{
   save();
 });
 
+function updateTopStats(){
+  updatePenBadge();
+  updateMobBar();
+}
+// Resumen de la barra de arriba: pendientes sin hacer, hechos y atrasados (los que tienen fecha límite pasada)
+function refreshStats(){
+  const hoy = todayStr(), todos = state.pendientes || [];
+  const sin = todos.filter(p=>!p.hecho).length;
+  const hechos = todos.filter(p=>p.hecho).length;
+  const late = todos.filter(p=>!p.hecho && p.fecha && p.fecha < hoy).length;
+  const pl = (n,a,b)=> n===1 ? a : b;
+  el("topStats").innerHTML =
+    `<span><b>${sin}</b> ${pl(sin,"pendiente","pendientes")}</span><span><b>${hechos}</b> ${pl(hechos,"completado","completados")}</span><span style="color:${late?'var(--red)':'var(--ink-soft)'}"><b>${late}</b> ${pl(late,"atrasado","atrasados")}</span>`;
+}
 function updatePenBadge(){
+  refreshStats();
   const n = (state.pendientes||[]).filter(p=>!p.hecho).length;
   const badge = el("penBadge");
   badge.textContent = n;
@@ -1479,17 +1496,6 @@ el("mobClose").onclick = ()=> setMobMenu(false);
 applyMenu();
 // al elegir algo del menú, se cierra
 document.querySelectorAll(".nav button, .sidebar-foot button").forEach(b=>b.addEventListener("click", ()=> setMobMenu(false)));
-
-function updateTopStats(){
-  updatePenBadge();
-  updateMobBar();
-  el("topStats").classList.toggle("solo-pc", currentView==="log" || currentView==="notas");
-  const total = state.tasks.length;
-  const done = state.tasks.filter(t=>t.status==="completado").length;
-  const late = state.tasks.filter(t=>computeStatus(t)==="atrasado").length;
-  el("topStats").innerHTML =
-    `<span><b>${total}</b> tareas</span><span><b>${done}</b> completadas</span><span style="color:${late?'var(--red)':'var(--ink-soft)'}"><b>${late}</b> atrasadas</span>`;
-}
 
 function render(){
   updateTopStats();
@@ -4045,7 +4051,7 @@ function pendientesHtml(){
       <textarea id="penText" rows="2" placeholder="Anotar algo que tengo que hacer...">${escapeHtml(penDraft.texto)}</textarea>
       <div class="pen-add-row">
         <label class="pen-fecha">Anotado<span class="pen-el"> el</span> <input type="date" id="penDate" value="${escapeAttr(penDraft.dia || todayStr())}"></label>
-        <label class="pen-fecha">Para<span class="pen-el"> el</span> <small class="pen-opc">(opcional)</small> <input type="date" id="penLimit" value="${escapeAttr(penDraft.limite)}"></label>
+        <label class="pen-fecha">Para<span class="pen-el"> el</span> <small class="pen-opc">(opcional)</small> <input type="date" id="penLimit" value="${escapeAttr(penDraft.limite)}"><button type="button" class="pen-clear" id="penLimitClear" title="Quitar la fecha" aria-label="Quitar la fecha límite" ${penDraft.limite?"":"hidden"}>✕</button></label>
         </div>
       <div class="pen-add-row" id="penPrio">
         <span>Prioridad</span> ${prioButtons(penDraft.prioridad)}
@@ -4065,7 +4071,8 @@ function bindPendientes(){
   const redraw = ()=>{ save(); updatePenBadge(); renderNotas(); };
   el("penText").oninput = e=>{ penDraft.texto = e.target.value; };
   el("penDate").onchange = e=>{ penDraft.dia = e.target.value; };
-  el("penLimit").onchange = e=>{ penDraft.limite = e.target.value; };
+  el("penLimit").onchange = e=>{ penDraft.limite = e.target.value; el("penLimitClear").hidden = !e.target.value; };
+  el("penLimitClear").onclick = ()=>{ el("penLimit").value = ""; penDraft.limite = ""; el("penLimitClear").hidden = true; };
   bindPrioButtons(el("penPrio"), v=>{ penDraft.prioridad = v; });
   const add = ()=>{
     const texto = el("penText").value.trim();
@@ -4152,6 +4159,7 @@ function openPenEdit(p){
   el("peText").value = p.texto || "";
   el("peDia").value = p.dia || "";
   el("peLimite").value = p.fecha || "";
+  el("peLimiteClear").hidden = !p.fecha;
   el("pePrioBox").innerHTML = prioButtons(penEditPrio);
   bindPrioButtons(el("pePrio"), v=>{ penEditPrio = v; });
   const n = notaDePendiente(p), box = el("peNotaBox");
@@ -4164,7 +4172,8 @@ function openPenEdit(p){
 }
 function closePenEdit(){ el("penEditOverlay").classList.remove("show"); penEditId = null; }
 el("penEditClose").onclick = el("penEditCancel").onclick = closePenEdit;
-el("peSinLimite").onclick = ()=>{ el("peLimite").value = ""; };
+el("peSinLimite").onclick = el("peLimiteClear").onclick = ()=>{ el("peLimite").value = ""; el("peLimiteClear").hidden = true; };
+el("peLimite").onchange = ()=>{ el("peLimiteClear").hidden = !el("peLimite").value; };
 el("penEditSave").onclick = ()=>{
   const p = (state.pendientes||[]).find(x=>x.id===penEditId); if(!p){ closePenEdit(); return; }
   const nuevo = el("peText").value.replace(/\r/g,"").trim();
