@@ -320,7 +320,8 @@ table.data tbody tr:hover{background:var(--line-soft);cursor:pointer;}
 .pen-item select.prio-select option{background:#fff;color:#1C2333;}
 .pen-item input{width:18px;height:18px;margin-top:1px;flex:none;accent-color:var(--accent);cursor:pointer;}
 .pen-text{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;}
-.pen-meta{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;}
+.pen-meta{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:4px;}
+.pen-dia{font-size:11px;color:var(--ink-soft);opacity:.85;}
 .pen-item.is-done .pen-text{text-decoration:line-through;color:var(--ink-soft);}
 .pen-item button{background:none;border:none;color:var(--ink-soft);padding:0 2px;flex:none;}
 .pen-done{margin-top:12px;font-size:12.5px;}
@@ -739,7 +740,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
     </nav>
     <div class="sync-status" id="syncStatus"><span class="sync-dot" id="syncDot"></span><span id="syncText">Sincronización no configurada</span></div>
     <!-- Cambiar este número en cada subida -->
-    <div class="app-version-row"><div class="app-version" data-corta="v14">Versión 14 · 09/12/2026</div><button type="button" class="upd-btn" id="updateBtn" title="Buscar una versión nueva" aria-label="Buscar actualización">🔄<span class="upd-txt"> Actualizar</span></button></div>
+    <div class="app-version-row"><div class="app-version" data-corta="v15">Versión 15 · 09/12/2026</div><button type="button" class="upd-btn" id="updateBtn" title="Buscar una versión nueva" aria-label="Buscar actualización">🔄<span class="upd-txt"> Actualizar</span></button></div>
     <div class="sidebar-foot" style="flex-wrap:wrap;">
       <button id="prefBtn" style="width:100%;margin-bottom:6px;">🎨 Personalizar</button>
       <button id="syncBtn" style="width:100%;margin-bottom:6px;">⚙ Sincronización</button>
@@ -1210,6 +1211,7 @@ function connectFirebase(config, room){
       
       // Aplicación automática de cambios (Estilo Google Sheets)
       state = normalize(val.data);
+      menuDesdeLosDatos();
       try{ activeStorage().setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
       document.getElementById("projectName").value = state.projectName || "Proyecto sin nombre";
 
@@ -1362,16 +1364,38 @@ const MENU_KEY = "planificador_menu_v1";
 const MENU_ORIGINAL = Array.from(document.querySelectorAll(".nav button")).map(b=>b.dataset.view);
 const MOB_NOMBRE = {log:"Bitácora", notas:"Notas", "control-remitos":"Remitos", stock:"Stock", plantilla:"Plantilla", indicators:"Indicad.", disenos:"Diseños", dashboard:"Tablero ind."};
 function navBtn(v){ return document.querySelector(`.nav button[data-view="${v}"]`); }
-function loadMenu(){
-  let c = {};
-  try{ c = JSON.parse(localStorage.getItem(MENU_KEY)) || {}; }catch(e){}
+function limpiarMenu(c){
+  c = c || {};
   const orden = (Array.isArray(c.orden)?c.orden:[]).filter(v=>MENU_ORIGINAL.includes(v));
   MENU_ORIGINAL.forEach(v=>{ if(!orden.includes(v)) orden.push(v); });
   const abajo = (Array.isArray(c.abajo)?c.abajo:["log","notas"]).filter(v=>orden.includes(v)).slice(0,4);
   return {orden, abajo};
 }
+// El orden y la barra de abajo se guardan dentro de los datos (state.menu), así viajan con la sincronización.
+// La copia en este equipo (localStorage) queda de respaldo por si los datos todavía no la traen.
+function loadMenu(){
+  let c = state && state.menu;
+  if(!c){ try{ c = JSON.parse(localStorage.getItem(MENU_KEY)); }catch(e){} }
+  return limpiarMenu(c);
+}
 let menuPrefs = loadMenu();
-function saveMenu(){ try{ localStorage.setItem(MENU_KEY, JSON.stringify(menuPrefs)); }catch(e){} }
+const copiaMenu = ()=>({orden:menuPrefs.orden.slice(), abajo:menuPrefs.abajo.slice()});
+state.menu = copiaMenu();
+function saveMenu(){
+  try{ localStorage.setItem(MENU_KEY, JSON.stringify(menuPrefs)); }catch(e){}
+  state.menu = copiaMenu();
+  save();   // además de guardar, lo manda a los otros equipos
+}
+// Se llama cuando llegan datos de la nube: si otro equipo cambió el orden, se aplica acá también.
+function menuDesdeLosDatos(){
+  if(!state.menu){ state.menu = copiaMenu(); return; }
+  const nuevo = limpiarMenu(state.menu);
+  if(JSON.stringify(nuevo) === JSON.stringify(menuPrefs)) return;
+  menuPrefs = nuevo;
+  try{ localStorage.setItem(MENU_KEY, JSON.stringify(menuPrefs)); }catch(e){}
+  applyMenu(); updateMobBar();
+  if(el("prefOverlay").classList.contains("show")) renderPrefList();
+}
 
 function applyMenu(){
   const nav = document.querySelector(".nav");
@@ -2366,7 +2390,7 @@ el("importFile").addEventListener("change", (e)=>{
     try{
       const data = JSON.parse(reader.result);
       if(data.stages && data.tasks && data.members){
-        state = normalize(data);
+        state = normalize(data); menuDesdeLosDatos();
         save();
         el("projectName").value = state.projectName || "Proyecto sin nombre";
         render();
@@ -2385,7 +2409,7 @@ function escapeHtml(str){
 function escapeAttr(str){ return escapeHtml(str); }
 
 /* ================= INDICADORES ================= */
-function normalize(s){ s.indicators = s.indicators || []; s.tasks = s.tasks || []; s.stages = s.stages || []; s.members = s.members || []; s.remitos = s.remitos || []; s.movs = s.movs || []; s.conteos = s.conteos || []; s.notas = Array.isArray(s.notas) ? s.notas : []; s.pendientes = Array.isArray(s.pendientes) ? s.pendientes : []; s.pendientes.forEach(p=>{ if(!p.prioridad) p.prioridad = p.primero ? "alta" : "media"; delete p.primero; }); s.disenos = Array.isArray(s.disenos) ? s.disenos : []; s.links = Array.isArray(s.links) ? s.links : []; return s; }
+function normalize(s){ s.indicators = s.indicators || []; s.tasks = s.tasks || []; s.stages = s.stages || []; s.members = s.members || []; s.remitos = s.remitos || []; s.movs = s.movs || []; s.conteos = s.conteos || []; s.notas = Array.isArray(s.notas) ? s.notas : []; s.pendientes = Array.isArray(s.pendientes) ? s.pendientes : []; s.pendientes.forEach(p=>{ if(!p.prioridad) p.prioridad = p.primero ? "alta" : "media"; delete p.primero; if(!p.dia && p.createdAt){ const d=new Date(p.createdAt); p.dia = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); } }); s.disenos = Array.isArray(s.disenos) ? s.disenos : []; s.links = Array.isArray(s.links) ? s.links : []; return s; }
 
 const N = v => parseFloat(v) || 0;
 const toMin = t => { if(!t) return null; const [h,m] = t.split(":").map(Number); return h*60+m; };
@@ -3900,7 +3924,7 @@ function xlDrawBusq(){
 /* ================= NOTAS ================= */
 let editingNoteId = null;
 const noteFilters = { date: "", search: "" };
-const penDraft = { texto: "", fecha: "", prioridad: "media" };
+const penDraft = { texto: "", dia: "", prioridad: "media" };   // dia vacío = hoy
 const PRIOS = [["alta","Alta"],["media","Media"],["baja","Baja"]];
 function prioRank(p){ const i = PRIOS.findIndex(x=>x[0]===p.prioridad); return i<0 ? 1 : i; }
 function prioButtons(sel){
@@ -3931,7 +3955,7 @@ function penItemHtml(p){
   const prio = PRIOS[prioRank(p)][0];
   return `<div class="pen-item ${p.hecho?"is-done":""} ${prio==="alta"&&!p.hecho?"is-alta":""}" data-id="${p.id}">
     <input type="checkbox" class="pen-check" ${p.hecho?"checked":""} title="Marcar como listo" aria-label="Marcar como listo">
-    <div style="flex:1;min-width:0;"><div class="pen-text">${escapeHtml(p.texto||"")}</div>${when?`<div class="pen-meta">${when}</div>`:""}</div>
+    <div style="flex:1;min-width:0;"><div class="pen-text">${escapeHtml(p.texto||"")}</div>${(when||p.dia)?`<div class="pen-meta">${p.dia?`<span class="pen-dia" title="Día en que se anotó">📅 ${fa(p.dia)}</span>`:""}${when}</div>`:""}</div>
     ${p.hecho ? "" : `<select class="prio-select prio-${prio}" title="Cambiar prioridad" aria-label="Prioridad">${PRIOS.map(([k,l])=>`<option value="${k}" ${k===prio?"selected":""}>${l}</option>`).join("")}</select>`}
     <button type="button" class="pen-del" title="Eliminar" aria-label="Eliminar">✕</button>
   </div>`;
@@ -3947,7 +3971,7 @@ function pendientesHtml(){
     <div class="pen-add">
       <textarea id="penText" rows="2" placeholder="Anotar algo que tengo que hacer...">${escapeHtml(penDraft.texto)}</textarea>
       <div class="pen-add-row">
-        <label>Para el <input type="date" id="penDate" value="${escapeAttr(penDraft.fecha)}"></label>
+        <label>Anotado el <input type="date" id="penDate" value="${escapeAttr(penDraft.dia || todayStr())}"></label>
         </div>
       <div class="pen-add-row" id="penPrio">
         <span>Prioridad</span> ${prioButtons(penDraft.prioridad)}
@@ -3962,13 +3986,13 @@ function pendientesHtml(){
 function bindPendientes(){
   const redraw = ()=>{ save(); updatePenBadge(); renderNotas(); };
   el("penText").oninput = e=>{ penDraft.texto = e.target.value; };
-  el("penDate").onchange = e=>{ penDraft.fecha = e.target.value; };
+  el("penDate").onchange = e=>{ penDraft.dia = e.target.value; };
   bindPrioButtons(el("penPrio"), v=>{ penDraft.prioridad = v; });
   const add = ()=>{
     const texto = el("penText").value.trim();
     if(!texto){ el("penText").focus(); return; }
-    state.pendientes.push({id:uid(), texto, fecha:el("penDate").value, prioridad:penDraft.prioridad, hecho:false, createdAt:Date.now()});
-    penDraft.texto = ""; penDraft.fecha = ""; penDraft.prioridad = "media";
+    state.pendientes.push({id:uid(), texto, fecha:"", dia:el("penDate").value || todayStr(), prioridad:penDraft.prioridad, hecho:false, createdAt:Date.now()});
+    penDraft.texto = ""; penDraft.dia = ""; penDraft.prioridad = "media";
     redraw();
   };
   el("penAdd").onclick = add;
@@ -4004,7 +4028,7 @@ function bindPendientes(){
       const marcado = sel && sel.anchorNode && btn.closest(".note-card").contains(sel.anchorNode) ? sel.toString().trim() : "";
       const texto = marcado || (n.texto||"").trim();
       if(!texto){ alert("Esa nota está vacía."); return; }
-      openPenPicker(texto);
+      openPenPicker(texto, n.fecha);
     };
   });
 }
@@ -4026,7 +4050,9 @@ function splitPendientes(texto){
   return String(texto||"").replace(/\r/g,"").split(/\n\s*\n/).map(t=>t.trim()).filter(Boolean);
 }
 let pickBlocks = [];
-function openPenPicker(texto){
+let pickDia = "";
+function openPenPicker(texto, dia){
+  pickDia = dia || "";
   pickBlocks = splitPendientes(texto);
   const yaEstan = new Set((state.pendientes||[]).filter(p=>!p.hecho).map(p=>p.texto));
   el("pickList").innerHTML = pickBlocks.map((t,i)=>`<div class="pick-item">
@@ -4051,7 +4077,7 @@ el("pickClose").onclick = el("pickCancel").onclick = closePenPicker;
 el("pickAdd").onclick = ()=>{
   const ahora = Date.now();
   el("pickList").querySelectorAll("input:checked").forEach((c,orden)=>{
-    state.pendientes.push({id:uid(), texto:pickBlocks[+c.dataset.i], fecha:"", prioridad:c.closest(".pick-item").querySelector(".prio-group").dataset.value, hecho:false, createdAt:ahora+orden});
+    state.pendientes.push({id:uid(), texto:pickBlocks[+c.dataset.i], fecha:"", dia:pickDia || todayStr(), prioridad:c.closest(".pick-item").querySelector(".prio-group").dataset.value, hecho:false, createdAt:ahora+orden});
   });
   save(); updatePenBadge(); closePenPicker();
   if(currentView === "notas") renderNotas();
@@ -4324,7 +4350,7 @@ el("quickSave").onclick = ()=>{
   if(quickDest==="pendiente"){
     const prioridad = el("q_prio").querySelector(".prio-group").dataset.value;
     const ahora = Date.now();
-    splitPendientes(texto).forEach((t,i)=>state.pendientes.push({id:uid(), texto:t, fecha:"", prioridad, hecho:false, createdAt:ahora+i}));
+    splitPendientes(texto).forEach((t,i)=>state.pendientes.push({id:uid(), texto:t, fecha:"", dia:todayStr(), prioridad, hecho:false, createdAt:ahora+i}));
   } else if(quickDest==="nota"){
     const n = state.notas.find(x=>x.fecha===hoy);
     if(n){ n.texto = (n.texto ? n.texto+"\n\n" : "") + texto; n.updatedAt = Date.now(); }
@@ -4398,7 +4424,7 @@ el("themeBtn").onclick = ()=>{
   if(currentView==="dashboard") render();
 };
 el("prefBtn").onclick = ()=>{ renderPrefList(); el("prefOverlay").classList.add("show"); };
-el("prefClose").onclick = el("prefDone").onclick = ()=>el("prefOverlay").classList.remove("show");
+el("prefClose").onclick = el("prefDone").onclick = ()=>{ el("prefOverlay").classList.remove("show"); saveMenu(); };
 el("prefReset").onclick = ()=>{ menuPrefs = {orden:MENU_ORIGINAL.slice(), abajo:["log","notas"]}; menuChanged(); };
 
 /* ================= INSTALAR COMO APLICACIÓN ================= */
