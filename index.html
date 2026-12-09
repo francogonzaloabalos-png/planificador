@@ -332,6 +332,18 @@ table.data tbody tr:hover{background:var(--line-soft);cursor:pointer;}
 .pen-edit-hint label{display:flex;gap:7px;align-items:flex-start;margin-top:4px;}
 .pen-edit-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12.5px;}
 .pen-edit-row label{display:flex;gap:5px;align-items:center;}
+.pen-opc{color:var(--ink-soft);}
+@media(max-width:768px){
+  .pen-add-row:first-of-type,.pen-edit-row:first-of-type{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;}
+  .pen-edit-row:first-of-type .btn{grid-column:1 / -1;margin-left:0;justify-self:start;}
+  .pen-fecha{display:flex;align-items:center;gap:4px;min-width:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:0 4px 0 7px;font-size:11px;color:var(--ink-soft);white-space:nowrap;}
+  .pen-fecha .pen-opc,.pen-fecha .pen-el{display:none;}
+  .pen-add .pen-fecha input[type=date],.pen-edit-row .pen-fecha input[type=date]{flex:1;min-width:0;width:100%;border:none;background:transparent;padding:6px 0;font-size:11.5px;color:var(--ink);}
+  .pen-fecha input[type=date]::-webkit-calendar-picker-indicator{display:none;}
+  .pen-dia{font-size:10.5px;}
+  .pen-dia .pen-el{display:none;}
+  .pen-meta .badge{font-size:10.5px;padding:2px 7px;}
+}
 .pen-edit-row input[type=date]{border:1px solid var(--line);border-radius:var(--radius);padding:7px 10px;background:var(--surface);color:var(--ink);}
 .pen-meta .badge{border-radius:8px;white-space:normal;line-height:1.35;}
 .pen-item.is-done .pen-text{text-decoration:line-through;color:var(--ink-soft);}
@@ -752,7 +764,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
     </nav>
     <div class="sync-status" id="syncStatus"><span class="sync-dot" id="syncDot"></span><span id="syncText">Sincronización no configurada</span></div>
     <!-- Cambiar este número en cada subida -->
-    <div class="app-version-row"><div class="app-version" data-corta="v17">Versión 17 · 09/12/2026</div><button type="button" class="upd-btn" id="updateBtn" title="Buscar una versión nueva" aria-label="Buscar actualización">🔄<span class="upd-txt"> Actualizar</span></button></div>
+    <div class="app-version-row"><div class="app-version" data-corta="v18">Versión 18 · 09/12/2026</div><button type="button" class="upd-btn" id="updateBtn" title="Buscar una versión nueva" aria-label="Buscar actualización">🔄<span class="upd-txt"> Actualizar</span></button></div>
     <div class="sidebar-foot" style="flex-wrap:wrap;">
       <button id="prefBtn" style="width:100%;margin-bottom:6px;">🎨 Personalizar</button>
       <button id="syncBtn" style="width:100%;margin-bottom:6px;">⚙ Sincronización</button>
@@ -1003,8 +1015,8 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
     <div class="mbody">
       <textarea id="peText" rows="4" style="width:100%;border:1px solid var(--line);border-radius:var(--radius);padding:8px 10px;background:var(--surface);color:var(--ink);resize:vertical;"></textarea>
       <div class="pen-edit-row">
-        <label>Anotado el <input type="date" id="peDia"></label>
-        <label>Para el <small style="color:var(--ink-soft);">(opcional)</small> <input type="date" id="peLimite"></label>
+        <label class="pen-fecha">Anotado<span class="pen-el"> el</span> <input type="date" id="peDia"></label>
+        <label class="pen-fecha">Para<span class="pen-el"> el</span> <small class="pen-opc">(opcional)</small> <input type="date" id="peLimite"></label>
         <button type="button" class="btn ghost small" id="peSinLimite">Sin fecha límite</button>
       </div>
       <div class="pen-edit-row" id="pePrio"><span>Prioridad</span><span id="pePrioBox"></span></div>
@@ -3983,20 +3995,34 @@ function fechaLarga(iso){
   const d = new Date(+m[1], +m[2]-1, +m[3]);
   return `${DIAS_SEM[d.getDay()]} ${d.getDate()} de ${MESES_ES[d.getMonth()]} de ${d.getFullYear()}`;
 }
+const DIAS_CORTO = ["dom","lun","mar","mié","jue","vie","sáb"];
+const MESES_CORTO = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+function fechaCorta(iso){
+  const m = String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(!m) return fa(iso);
+  const d = new Date(+m[1], +m[2]-1, +m[3]);
+  const anio = d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : "";
+  return `${DIAS_CORTO[d.getDay()]} ${d.getDate()} ${MESES_CORTO[d.getMonth()]}${anio}`;
+}
 let penTab = "abiertos";   // abiertos | vencidos | hechos
+// En el celular los campos de fecha de los pendientes no muestran el ícono del calendario (para que entre la fecha): al tocarlos se abre el selector.
+document.addEventListener("click", e=>{
+  const i = e.target.closest && e.target.closest(".pen-fecha input[type=date]");
+  if(i && window.matchMedia("(max-width:768px)").matches){ try{ i.showPicker(); }catch(err){} }
+});
 let npTab = "notas"; // pestaña visible en celular
 
 function penItemHtml(p){
   const hoy = todayStr();
   let when = "";
-  if(p.hecho) when = p.hechoEl ? `<span class="badge completado">Listo el ${fechaLarga(p.hechoEl)}</span>` : "";
-  else if(p.fecha) when = p.fecha < hoy ? `<span class="badge atrasado">Para el ${fechaLarga(p.fecha)} · atrasado</span>`
-    : p.fecha === hoy ? `<span class="badge en_curso">Para hoy · ${fechaLarga(p.fecha)}</span>`
-    : `<span class="badge pendiente">Para el ${fechaLarga(p.fecha)}</span>`;
+  if(p.hecho) when = p.hechoEl ? `<span class="badge completado">Listo el ${fechaCorta(p.hechoEl)}</span>` : "";
+  else if(p.fecha) when = p.fecha < hoy ? `<span class="badge atrasado">Para el ${fechaCorta(p.fecha)} · atrasado</span>`
+    : p.fecha === hoy ? `<span class="badge en_curso">Para hoy · ${fechaCorta(p.fecha)}</span>`
+    : `<span class="badge pendiente">Para el ${fechaCorta(p.fecha)}</span>`;
   const prio = PRIOS[prioRank(p)][0];
   return `<div class="pen-item ${p.hecho?"is-done":""} ${prio==="alta"&&!p.hecho?"is-alta":""}" data-id="${p.id}">
     <input type="checkbox" class="pen-check" ${p.hecho?"checked":""} title="Marcar como listo" aria-label="Marcar como listo">
-    <div style="flex:1;min-width:0;"><div class="pen-text">${escapeHtml(p.texto||"")}</div>${(when||p.dia)?`<div class="pen-meta">${p.dia?`<span class="pen-dia" title="Día en que se anotó">📅 Anotado el ${fechaLarga(p.dia)}</span>`:""}${when}</div>`:""}</div>
+    <div style="flex:1;min-width:0;"><div class="pen-text">${escapeHtml(p.texto||"")}</div>${(when||p.dia)?`<div class="pen-meta">${p.dia?`<span class="pen-dia" title="Anotado el ${escapeAttr(fechaLarga(p.dia))}">📅 Anotado<span class="pen-el"> el</span> ${fechaCorta(p.dia)}</span>`:""}${when}</div>`:""}</div>
     ${p.hecho ? "" : `<select class="prio-select prio-${prio}" title="Cambiar prioridad" aria-label="Prioridad">${PRIOS.map(([k,l])=>`<option value="${k}" ${k===prio?"selected":""}>${l}</option>`).join("")}</select>`}
     <button type="button" class="pen-edit" title="Editar" aria-label="Editar">✏️</button>
     <button type="button" class="pen-del" title="Eliminar" aria-label="Eliminar">✕</button>
@@ -4018,8 +4044,8 @@ function pendientesHtml(){
     <div class="pen-add">
       <textarea id="penText" rows="2" placeholder="Anotar algo que tengo que hacer...">${escapeHtml(penDraft.texto)}</textarea>
       <div class="pen-add-row">
-        <label>Anotado el <input type="date" id="penDate" value="${escapeAttr(penDraft.dia || todayStr())}"></label>
-        <label>Para el <small style="color:var(--ink-soft);">(opcional)</small> <input type="date" id="penLimit" value="${escapeAttr(penDraft.limite)}"></label>
+        <label class="pen-fecha">Anotado<span class="pen-el"> el</span> <input type="date" id="penDate" value="${escapeAttr(penDraft.dia || todayStr())}"></label>
+        <label class="pen-fecha">Para<span class="pen-el"> el</span> <small class="pen-opc">(opcional)</small> <input type="date" id="penLimit" value="${escapeAttr(penDraft.limite)}"></label>
         </div>
       <div class="pen-add-row" id="penPrio">
         <span>Prioridad</span> ${prioButtons(penDraft.prioridad)}
@@ -4131,7 +4157,7 @@ function openPenEdit(p){
   const n = notaDePendiente(p), box = el("peNotaBox");
   if(n){
     box.style.display = "";
-    box.innerHTML = `Este pendiente salió de la nota del <b>${escapeHtml(fechaLarga(n.fecha))}</b>.<label><input type="checkbox" id="peEnNota" checked> Si cambio el texto, cambiarlo también en la nota</label>`;
+    box.innerHTML = `Este pendiente salió de la nota del <b>${escapeHtml(fechaCorta(n.fecha))}</b>.<label><input type="checkbox" id="peEnNota" checked> Si cambio el texto, cambiarlo también en la nota</label>`;
   }else{ box.style.display = "none"; box.innerHTML = ""; }
   el("penEditOverlay").classList.add("show");
   el("peText").focus();
