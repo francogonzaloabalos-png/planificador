@@ -728,7 +728,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
     </nav>
     <div class="sync-status" id="syncStatus"><span class="sync-dot" id="syncDot"></span><span id="syncText">Sincronización no configurada</span></div>
     <!-- Cambiar este número en cada subida -->
-    <div class="app-version" data-corta="v10">Versión 10 · 09/12/2026</div>
+    <div class="app-version" data-corta="v11">Versión 11 · 09/12/2026</div>
     <div class="sidebar-foot" style="flex-wrap:wrap;">
       <button id="prefBtn" style="width:100%;margin-bottom:6px;">🎨 Personalizar</button>
       <button id="syncBtn" style="width:100%;margin-bottom:6px;">⚙ Sincronización</button>
@@ -745,6 +745,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
       <div class="top-right">
         <div class="stats" id="topStats"></div>
         <div class="top-actions">
+          <button type="button" class="top-btn" id="uninstallBtn" title="Cómo desinstalar la aplicación" aria-label="Cómo desinstalar la aplicación" hidden>🗑️<span class="top-btn-txt">Desinstalar</span></button>
           <button type="button" class="top-btn" id="installBtn" title="Instalar aplicación" aria-label="Instalar aplicación">📲<span class="top-btn-txt">Instalar</span></button>
           <button type="button" class="top-btn" id="themeBtn" aria-label="Cambiar entre modo claro y oscuro"></button>
         </div>
@@ -999,7 +1000,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
 <!-- Cómo instalar -->
 <div class="overlay" id="installOverlay">
   <div class="modal" style="width:420px;">
-    <div class="mtitle"><span>Instalar aplicación</span><button id="installClose" type="button">&times;</button></div>
+    <div class="mtitle"><span id="installTitle">Instalar aplicación</span><button id="installClose" type="button">&times;</button></div>
     <div class="mbody"><div class="pen-hint" id="installMsg" style="line-height:1.6;"></div></div>
     <div class="mfoot"><button class="btn accent" id="installOk" type="button">Entendido</button></div>
   </div>
@@ -4394,8 +4395,21 @@ window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); installP
 window.addEventListener("appinstalled", ()=>{ installPrompt = null; toast("Aplicación instalada"); });
 // Si no está en una pestaña normal del navegador (Chrome, Edge, etc. la abren de distinta forma), es que ya es una aplicación.
 const yaInstalada = ()=>!window.matchMedia("(display-mode: browser)").matches || !!navigator.standalone;
-if(yaInstalada()) el("installBtn").hidden = true;
-window.addEventListener("appinstalled", ()=>{ el("installBtn").hidden = true; });
+const marcarInstalada = ()=>{ el("installBtn").hidden = true; el("uninstallBtn").hidden = false; };
+if(yaInstalada()) marcarInstalada();
+window.addEventListener("appinstalled", marcarInstalada);
+// Una página no puede desinstalarse sola: este botón solo explica dónde está la opción en cada navegador.
+el("uninstallBtn").onclick = ()=>{
+  const ua = navigator.userAgent;
+  let pasos;
+  if(/iphone|ipad|ipod/i.test(ua)) pasos = '1. Mantené apretado el ícono <b>Planificador</b> en tu pantalla.<br>2. Tocá <b>Eliminar app</b>.';
+  else if(/android/i.test(ua)) pasos = '1. Mantené apretado el ícono <b>Planificador</b>.<br>2. Tocá <b>Desinstalar</b> (o arrastralo a <b>Desinstalar</b>).';
+  else if(/Edg\//.test(ua)) pasos = '<b>Opción 1:</b> tocá los 3 puntos <b>⋯</b> arriba a la derecha de esta ventana y buscá <b>Desinstalar</b> o <b>Configuración de la aplicación</b>.<br><br><b>Opción 2:</b> en el menú Inicio de Windows, clic derecho sobre <b>Planificador</b> y elegí <b>Desinstalar</b>.';
+  else pasos = '<b>Opción 1:</b> tocá los 3 puntos <b>⋮</b> arriba a la derecha de esta ventana y elegí <b>Desinstalar Planificador…</b>.<br><br><b>Opción 2:</b> en el menú Inicio de Windows, clic derecho sobre <b>Planificador</b> y elegí <b>Desinstalar</b>.';
+  el("installTitle").textContent = "Desinstalar aplicación";
+  el("installMsg").innerHTML = pasos + '<br><br>Si te pregunta si querés borrar también los datos, <b>dejá sin marcar</b> esa casilla para no perder lo que cargaste.';
+  el("installOverlay").classList.add("show");
+};
 let flechaPendiente = false;
 const cerrarInstalar = ()=>{
   el("installOverlay").classList.remove("show");
@@ -4408,7 +4422,7 @@ const cerrarInstalar = ()=>{
 el("installClose").onclick = el("installOk").onclick = cerrarInstalar;
 el("installBtn").onclick = async ()=>{
   const msg = el("installMsg");
-  const mostrar = ()=>el("installOverlay").classList.add("show");
+  const mostrar = ()=>{ el("installTitle").textContent = "Instalar aplicación"; el("installOverlay").classList.add("show"); };
   const decir = t=>{ msg.textContent = t; mostrar(); };
   flechaPendiente = false;
   if(yaInstalada()) return decir("Ya la estás usando como aplicación.");
