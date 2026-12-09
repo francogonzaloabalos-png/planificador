@@ -18,3 +18,7 @@ La página publicada es `index.html` (GitHub Pages).
 - Versión 3: se reemplazó "Primero" y la estrella por prioridad Alta / Media / Baja (`prioridad` en cada pendiente), igual al anotar, al pasar desde una nota y en la lista. Lo viejo marcado como Primero pasa a Alta, el resto a Media.
 - Versión 4: los cuadros de la Bitácora se agrandan solos según el texto (`autoGrow`); ya no se estiran a mano.
 - Versión 5 (solo celular, hasta 768px): barra fija abajo con Bitácora, Notas y Más (el resto del menú); Notas y Pendientes en dos pestañas. Probado simulando el tamaño, no en un teléfono real.
+- Versión 6: botón + (pendiente, nota o bitácora de hoy); íconos en el menú; "Personalizar" con orden de pestañas, hasta 4 en la barra del celular, modo oscuro e instalar. Orden, barra y tema se guardan en cada equipo (no se sincronizan).
+- Instalar: `manifest.json`, `sw.js` (siempre pide primero la versión de internet) e íconos `icon-*.png`.
+- El modo oscuro no llega a Control de remitos ni al editor 3D (son páginas aparte).
+- Sin probar: instalación real en celular y PC.

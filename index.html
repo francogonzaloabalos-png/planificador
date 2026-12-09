@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Planificador — Gestión de tareas y equipos</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1C2333">
+<meta name="apple-mobile-web-app-title" content="Planificador">
+<script>try{if(localStorage.getItem("planificador_tema")==="oscuro")document.documentElement.dataset.theme="dark";}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -104,14 +110,15 @@ input,select,textarea{font-family:inherit;font-size:13px;}
 .sidebar-collapsed .nav button{justify-content:center;padding:10px 4px;font-size:0;position:relative}
 .sidebar-collapsed .nav button .dot{display:none}
 .sidebar-collapsed .nav button:after{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.9);font-size:11px;font-weight:700;letter-spacing:.02em}
-.sidebar-collapsed .nav button[data-view="log"]:after{content:"B"}.sidebar-collapsed .nav button[data-view="notas"]:after{content:"N"}.sidebar-collapsed .nav button[data-view="gantt"]:after{content:"G"}.sidebar-collapsed .nav button[data-view="kanban"]:after{content:"T"}.sidebar-collapsed .nav button[data-view="table"]:after{content:"L"}.sidebar-collapsed .nav button[data-view="team"]:after{content:"E"}.sidebar-collapsed .nav button[data-view="indicators"]:after{content:"I"}.sidebar-collapsed .nav button[data-view="dashboard"]:after{content:"D"}.sidebar-collapsed .nav button[data-view="stock"]:after{content:"S"}.sidebar-collapsed .nav button[data-view="control-remitos"]:after{content:"R"}.sidebar-collapsed .nav button[data-view="plantilla"]:after{content:"P"}.sidebar-collapsed .nav button[data-view="alertas"]:after{content:"A"}.sidebar-collapsed .nav button[data-view="disenos"]:after{content:"3"}.sidebar-collapsed .nav button[data-view="links"]:after{content:"↗"}
+.nav .ico{font-size:17px;line-height:1;width:22px;text-align:center;flex:none;}
+.sidebar-collapsed .nav .ico{font-size:19px;width:auto;}
 .sidebar-collapsed .nav button.active:after{background:rgba(255,255,255,.2);color:#fff}
 .sidebar-collapsed .nav-label{display:none}
 .sidebar-collapsed .nav button .badge{position:absolute;top:2px;right:2px;font-size:9px;padding:1px 4px}
 .sidebar-collapsed .sync-status{justify-content:center;padding:0 8px 10px;font-size:0}
 .sidebar-collapsed .sidebar-foot{padding:10px 8px;flex-direction:column;align-items:center}
 .sidebar-collapsed .sidebar-foot button{width:42px!important;height:38px;margin:0!important;padding:0;font-size:0;flex:none}
-.sidebar-collapsed #syncBtn:before{content:"⚙"}.sidebar-collapsed #exportExcelBtn:before{content:"▦"}.sidebar-collapsed #exportBtn:before{content:"⇧"}.sidebar-collapsed #importBtn:before{content:"⇩"}
+.sidebar-collapsed #prefBtn:before{content:"🎨"}.sidebar-collapsed #syncBtn:before{content:"⚙"}.sidebar-collapsed #exportExcelBtn:before{content:"▦"}.sidebar-collapsed #exportBtn:before{content:"⇧"}.sidebar-collapsed #importBtn:before{content:"⇩"}
 .sidebar-collapsed .sidebar-foot button:before{font-size:16px}
 .sidebar-collapsed .sidebar-foot button:hover{background:rgba(255,255,255,.16)}
 .sidebar-collapsed .topbar{padding-left:16px}
@@ -280,7 +287,6 @@ table.data tbody tr:hover{background:var(--line-soft);cursor:pointer;}
 .nav button[data-view="log"].active,.nav button[data-view="notas"].active{box-shadow:inset 0 0 0 3px #fff;}
 .nav button[data-view="notas"] .badge{margin-left:auto;}
 .nav button[data-view="notas"] .nav-label{white-space:normal;line-height:1.25;}
-.sidebar-collapsed .nav button[data-view="log"]:after,.sidebar-collapsed .nav button[data-view="notas"]:after{background:transparent;color:inherit;}
 
 .app-version{padding:0 14px 10px;font-size:11.5px;color:#FFD54A;}
 .sidebar-collapsed .app-version{font-size:0;text-align:center;padding:0 4px 8px;}
@@ -617,16 +623,17 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
   .sidebar{display:none;}
   .shell.menu-open .sidebar{display:flex;position:fixed;top:0;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom));width:auto;max-height:none;border-radius:0;z-index:40;}
   .shell.menu-open .nav{max-height:none;min-height:0;}
-  .nav button[data-view="log"],.nav button[data-view="notas"]{display:none;}
+  .nav button.en-barra{display:none;}
   .sidebar-collapsed .app-version{font-size:11.5px;text-align:left;padding:0 14px 10px;}
   .sidebar-collapsed .app-version:after{display:none;}
   .mob-close{display:grid;place-items:center;position:absolute;right:10px;top:8px;width:38px;height:38px;border:1px solid rgba(255,255,255,.18);border-radius:8px;background:rgba(255,255,255,.08);color:#fff;font-size:16px;}
   .mob-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;position:fixed;left:0;right:0;bottom:0;z-index:41;background:var(--ink);padding:6px 8px calc(6px + env(safe-area-inset-bottom));}
   .mob-bar button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;background:none;border:2px solid transparent;border-radius:10px;color:#fff;font-size:12px;font-weight:600;}
   .mob-bar i{font-style:normal;font-size:18px;line-height:1.2;}
+  .mob-bar button.active{background:var(--accent);}
+  .mob-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .mob-bar button.active[data-go="log"]{background:#FFD54A;color:#2B2100;}
   .mob-bar button.active[data-go="notas"]{background:#FF9F6E;color:#3A1500;}
-  .mob-bar button.active#mobMore{background:var(--accent);}
   .mob-bar .badge{position:absolute;top:3px;left:calc(50% + 10px);font-size:10px;padding:1px 6px;}
   .topbar .stats.solo-pc{display:none;}
   .np-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
@@ -634,6 +641,46 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
   .np-tabs button.is-on{background:var(--ink);border-color:var(--ink);color:#fff;}
   .np-grid.tab-notas .pen-box,.np-grid.tab-pen .np-notes{display:none;}
 }
+
+/* ================= BOTÓN +, AVISOS Y PERSONALIZAR ================= */
+.fab{position:fixed;right:26px;bottom:26px;z-index:39;width:56px;height:56px;border-radius:50%;border:none;background:var(--accent);color:#fff;font-size:30px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.3);}
+.fab:hover{filter:brightness(1.12);}
+.view{padding-bottom:90px;}
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);z-index:60;background:#1C2333;color:#fff;border-radius:999px;padding:9px 18px;font-size:13px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s;}
+.toast.show{opacity:1;}
+@media(max-width:768px){
+  .fab{right:14px;bottom:calc(80px + env(safe-area-inset-bottom));}
+  .toast{bottom:calc(146px + env(safe-area-inset-bottom));}
+}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;}
+.seg button{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-weight:600;}
+.seg button.is-on{background:var(--accent);border-color:var(--accent);color:#fff;}
+.pref-row{display:flex;gap:8px;flex-wrap:wrap;}
+.pref-item{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;margin-bottom:5px;}
+.pref-name{flex:1;min-width:0;}
+.pref-item label{display:flex;gap:5px;align-items:center;font-size:12px;color:var(--ink-soft);}
+.pref-item button{width:34px;height:32px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);flex:none;}
+.pref-item button:disabled{opacity:.35;cursor:default;}
+
+/* ================= MODO OSCURO ================= */
+html[data-theme="dark"]{color-scheme:dark;--bg:#0F131C;--surface:#181E2A;--ink:#E7EAF1;--ink-soft:#A0A9BC;--line:#2E374A;--line-soft:#232B3B;--accent:#2F8068;--accent-soft:#1E3A32;--amber-soft:#41331A;--red:#E0655C;--red-soft:#43211F;--grey-soft:#2B3345;--weekend:#1A202D;--sat:#1F2636;--sun:#283043;}
+html[data-theme="dark"] .sidebar,html[data-theme="dark"] .mob-bar{background:#151B28;}
+html[data-theme="dark"] .btn:not(.accent):not(.ghost):not(.danger):not(.quick-stock-tab):not(.quick-save-btn):not(.quick-saved-toggle){background:#3A465F;color:#fff;}
+html[data-theme="dark"] .np-tabs button.is-on{background:var(--accent);border-color:var(--accent);color:#fff;}
+html[data-theme="dark"] .badge.pendiente{color:#BDC5D5;}
+html[data-theme="dark"] .badge.en_curso{color:#F0C575;}
+html[data-theme="dark"] .badge.completado{color:#8FD5BF;}
+html[data-theme="dark"] .badge.atrasado{color:#F4A8A2;}
+html[data-theme="dark"] .pen-box,html[data-theme="dark"] .pen-hint{background:#2B2715;border-color:#6B5A1E;}
+html[data-theme="dark"] .quick-note,html[data-theme="dark"] .quick-note textarea{color:#514719;}
+html[data-theme="dark"] .quick-note textarea{background:#FFFBD6;}
+html[data-theme="dark"] .quick-saved-toggle{background:#2E2650!important;color:#D6CBF5!important;}
+html[data-theme="dark"] .quick-saved-meta{color:#C3B3F0;}
+html[data-theme="dark"] .rem-image-preview{background:#232B3B;}
+html[data-theme="dark"] .plant-section-tools input,html[data-theme="dark"] .plant-group-select,html[data-theme="dark"] .plant-panel-item,html[data-theme="dark"] .plant-order-item,html[data-theme="dark"] .plant-print select,html[data-theme="dark"] .plant-source input{background:var(--surface);color:var(--ink);}
+html[data-theme="dark"] .plant-section-chips>span,html[data-theme="dark"] .plant-table tbody tr:nth-child(even){background:#1F2636;}
+html[data-theme="dark"] .plant-panel-item.is-panel,html[data-theme="dark"] .plant-order-item.is-panel,html[data-theme="dark"] .plant-table td.plant-panel-col,html[data-theme="dark"] .plant-table th.plant-panel-col,html[data-theme="dark"] .plant-legend-chip,html[data-theme="dark"] .plant-panel-tag{background:#1E2F27;color:#B7D8C4;}
+html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plant-table td.plant-extra-col,html[data-theme="dark"] .plant-table th.plant-extra-col,html[data-theme="dark"] .plant-legend-extra-chip,html[data-theme="dark"] .plant-extra-tag,html[data-theme="dark"] .plant-next-number{background:#1E2A3E;color:#BCD0EE;}
 </style>
 </head>
 <body>
@@ -648,25 +695,26 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
       <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="Contraer menú" aria-expanded="true" title="Contraer menú"><span aria-hidden="true">‹</span></button>
     </div>
     <nav class="nav">
-      <button data-view="log" class="active"><span class="dot"></span><span class="nav-label">Bitácora</span></button>
-      <button data-view="notas"><span class="dot"></span><span class="nav-label">Notas y pendientes</span><span id="penBadge" class="badge atrasado" style="display:none"></span></button>
-      <button data-view="gantt"><span class="dot"></span><span class="nav-label">Gantt</span></button>
-      <button data-view="kanban"><span class="dot"></span><span class="nav-label">Tablero</span></button>
-      <button data-view="table"><span class="dot"></span><span class="nav-label">Listado</span></button>
-      <button data-view="team"><span class="dot"></span><span class="nav-label">Equipo</span></button>
-      <button data-view="indicators"><span class="dot"></span><span class="nav-label">Indicadores</span></button>
-      <button data-view="dashboard"><span class="dot"></span><span class="nav-label">Dashboard</span></button>
-      <button data-view="stock"><span class="dot"></span><span class="nav-label">Stock y remitos</span></button>
-      <button data-view="control-remitos"><span class="dot"></span><span class="nav-label">Control de remitos</span></button>
-      <button data-view="plantilla"><span class="dot"></span><span class="nav-label">Plantilla de relevamiento</span></button>
-      <button data-view="alertas"><span class="dot"></span><span class="nav-label">Alertas</span><span id="altBadge" class="badge atrasado" style="display:none"></span></button>
-      <button data-view="disenos"><span class="dot"></span><span class="nav-label">Diseños 3D</span></button>
-      <button data-view="links"><span class="dot"></span><span class="nav-label">Links</span></button>
+      <button data-view="log" class="active"><span class="ico" aria-hidden="true">📅</span><span class="nav-label">Bitácora</span></button>
+      <button data-view="notas"><span class="ico" aria-hidden="true">📝</span><span class="nav-label">Notas y pendientes</span><span id="penBadge" class="badge atrasado" style="display:none"></span></button>
+      <button data-view="gantt"><span class="ico" aria-hidden="true">📊</span><span class="nav-label">Gantt</span></button>
+      <button data-view="kanban"><span class="ico" aria-hidden="true">📋</span><span class="nav-label">Tablero</span></button>
+      <button data-view="table"><span class="ico" aria-hidden="true">📃</span><span class="nav-label">Listado</span></button>
+      <button data-view="team"><span class="ico" aria-hidden="true">👥</span><span class="nav-label">Equipo</span></button>
+      <button data-view="indicators"><span class="ico" aria-hidden="true">📈</span><span class="nav-label">Indicadores</span></button>
+      <button data-view="dashboard"><span class="ico" aria-hidden="true">🧭</span><span class="nav-label">Dashboard</span></button>
+      <button data-view="stock"><span class="ico" aria-hidden="true">📦</span><span class="nav-label">Stock y remitos</span></button>
+      <button data-view="control-remitos"><span class="ico" aria-hidden="true">🧾</span><span class="nav-label">Control de remitos</span></button>
+      <button data-view="plantilla"><span class="ico" aria-hidden="true">📐</span><span class="nav-label">Plantilla de relevamiento</span></button>
+      <button data-view="alertas"><span class="ico" aria-hidden="true">🔔</span><span class="nav-label">Alertas</span><span id="altBadge" class="badge atrasado" style="display:none"></span></button>
+      <button data-view="disenos"><span class="ico" aria-hidden="true">🏠</span><span class="nav-label">Diseños 3D</span></button>
+      <button data-view="links"><span class="ico" aria-hidden="true">🔗</span><span class="nav-label">Links</span></button>
     </nav>
     <div class="sync-status" id="syncStatus"><span class="sync-dot" id="syncDot"></span><span id="syncText">Sincronización no configurada</span></div>
     <!-- Cambiar este número en cada subida -->
-    <div class="app-version" data-corta="v5">Versión 5 · 09/12/2026</div>
+    <div class="app-version" data-corta="v6">Versión 6 · 09/12/2026</div>
     <div class="sidebar-foot" style="flex-wrap:wrap;">
+      <button id="prefBtn" style="width:100%;margin-bottom:6px;">🎨 Personalizar</button>
       <button id="syncBtn" style="width:100%;margin-bottom:6px;">⚙ Sincronización</button>
       <button id="exportExcelBtn" style="width:100%;margin-bottom:6px;">📊 Exportar a Excel</button>
       <button id="exportBtn">Exportar</button>
@@ -690,8 +738,6 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
 
 <!-- Barra de abajo (solo celular) -->
 <div class="mob-bar" id="mobBar">
-  <button type="button" data-go="log" class="active"><i aria-hidden="true">📅</i>Bitácora</button>
-  <button type="button" data-go="notas"><i aria-hidden="true">📝</i>Notas<span id="mobBadge" class="badge atrasado" style="display:none"></span></button>
   <button type="button" id="mobMore" aria-expanded="false"><i aria-hidden="true">☰</i>Más</button>
 </div>
 
@@ -900,6 +946,47 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
     <div class="mfoot">
       <button class="btn ghost" id="pickCancel" type="button">Cancelar</button>
       <button class="btn accent" id="pickAdd" type="button">Agregar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Botón + para anotar desde cualquier pantalla -->
+<button type="button" class="fab" id="fab" aria-label="Anotar rápido" title="Anotar rápido">+</button>
+<div class="toast" id="toast" role="status"></div>
+<div class="overlay" id="quickOverlay">
+  <div class="modal" style="width:520px;">
+    <div class="mtitle"><span>Anotar rápido</span><button id="quickClose" type="button">&times;</button></div>
+    <div class="mbody">
+      <div class="field"><textarea id="q_text" rows="5" placeholder="Escribí acá..."></textarea></div>
+      <div class="seg" id="q_dest">
+        <button type="button" data-dest="pendiente">📌 Pendiente</button>
+        <button type="button" data-dest="nota">📝 Nota de hoy</button>
+        <button type="button" data-dest="bitacora">📅 Bitácora de hoy</button>
+      </div>
+      <div class="pen-add-row" id="q_prio"></div>
+      <div class="pen-hint" id="q_hint"></div>
+    </div>
+    <div class="mfoot">
+      <button class="btn ghost" id="quickCancel" type="button">Cancelar</button>
+      <button class="btn accent" id="quickSave" type="button">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Personalizar: tema, instalar y pestañas -->
+<div class="overlay" id="prefOverlay">
+  <div class="modal" style="width:520px;">
+    <div class="mtitle"><span>Personalizar</span><button id="prefClose" type="button">&times;</button></div>
+    <div class="mbody">
+      <div class="pref-row"><button type="button" class="btn ghost" id="themeBtn"></button><button type="button" class="btn ghost" id="installBtn">📲 Instalar aplicación</button></div>
+      <div class="pen-hint" id="installMsg" style="display:none;"></div>
+      <div style="font-weight:600;">Pestañas</div>
+      <div style="font-size:12.5px;color:var(--ink-soft);">Ordenalas con las flechas. Marcá hasta 4 para la barra de abajo del celular.</div>
+      <div id="prefList"></div>
+    </div>
+    <div class="mfoot">
+      <button class="btn ghost" id="prefReset" type="button">Volver al orden original</button>
+      <button class="btn accent" id="prefDone" type="button">Listo</button>
     </div>
   </div>
 </div>
@@ -1225,13 +1312,49 @@ function updatePenBadge(){
   badge.textContent = n;
   badge.style.display = n ? "" : "none";
   const mob = el("mobBadge");
-  mob.textContent = n;
-  mob.style.display = badge.style.display;
+  if(mob){ mob.textContent = n; mob.style.display = badge.style.display; }
+}
+
+const MENU_KEY = "planificador_menu_v1";
+const MENU_ORIGINAL = Array.from(document.querySelectorAll(".nav button")).map(b=>b.dataset.view);
+const MOB_NOMBRE = {log:"Bitácora", notas:"Notas", "control-remitos":"Remitos", stock:"Stock", plantilla:"Plantilla", indicators:"Indicad.", disenos:"Diseños", dashboard:"Tablero ind."};
+function navBtn(v){ return document.querySelector(`.nav button[data-view="${v}"]`); }
+function loadMenu(){
+  let c = {};
+  try{ c = JSON.parse(localStorage.getItem(MENU_KEY)) || {}; }catch(e){}
+  const orden = (Array.isArray(c.orden)?c.orden:[]).filter(v=>MENU_ORIGINAL.includes(v));
+  MENU_ORIGINAL.forEach(v=>{ if(!orden.includes(v)) orden.push(v); });
+  const abajo = (Array.isArray(c.abajo)?c.abajo:["log","notas"]).filter(v=>orden.includes(v)).slice(0,4);
+  return {orden, abajo};
+}
+let menuPrefs = loadMenu();
+function saveMenu(){ try{ localStorage.setItem(MENU_KEY, JSON.stringify(menuPrefs)); }catch(e){} }
+
+function applyMenu(){
+  const nav = document.querySelector(".nav");
+  menuPrefs.orden.forEach(v=>{
+    const b = navBtn(v);
+    b.classList.toggle("en-barra", menuPrefs.abajo.includes(v));
+    nav.appendChild(b);
+  });
+  const bar = el("mobBar");
+  bar.querySelectorAll("button[data-go]").forEach(b=>b.remove());
+  const enBarra = menuPrefs.orden.filter(v=>menuPrefs.abajo.includes(v));
+  enBarra.forEach(v=>{
+    const src = navBtn(v);
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.go = v;
+    b.innerHTML = `<i aria-hidden="true">${src.querySelector(".ico").textContent}</i><span class="mob-label">${MOB_NOMBRE[v] || src.querySelector(".nav-label").textContent}</span>`
+      + (v==="notas" ? `<span id="mobBadge" class="badge atrasado" style="display:none"></span>` : "");
+    b.onclick = ()=> navBtn(v).click();
+    bar.insertBefore(b, el("mobMore"));
+  });
+  bar.style.gridTemplateColumns = `repeat(${enBarra.length+1},minmax(0,1fr))`;
 }
 
 function updateMobBar(){
   const abierto = document.querySelector(".shell").classList.contains("menu-open");
-  const cual = abierto || (currentView!=="log" && currentView!=="notas") ? "mas" : currentView;
+  const cual = abierto || !menuPrefs.abajo.includes(currentView) ? "mas" : currentView;
   el("mobBar").querySelectorAll("button").forEach(b=>b.classList.toggle("active", (b.dataset.go||"mas")===cual));
   el("mobMore").setAttribute("aria-expanded", String(abierto));
 }
@@ -1241,9 +1364,7 @@ function setMobMenu(abierto){
 }
 el("mobMore").onclick = ()=> setMobMenu(!document.querySelector(".shell").classList.contains("menu-open"));
 el("mobClose").onclick = ()=> setMobMenu(false);
-el("mobBar").querySelectorAll("button[data-go]").forEach(b=>{
-  b.onclick = ()=> document.querySelector(`.nav button[data-view="${b.dataset.go}"]`).click();
-});
+applyMenu();
 // al elegir algo del menú, se cierra
 document.querySelectorAll(".nav button, .sidebar-foot button").forEach(b=>b.addEventListener("click", ()=> setMobMenu(false)));
 
@@ -4122,6 +4243,138 @@ el("n_text").addEventListener("keydown", (e)=>{
     el("noteSave").click();
   }
 });
+
+/* ================= ANOTAR RÁPIDO (botón +) ================= */
+let quickDest = "pendiente";
+let toastTimer = null;
+function toast(msg){
+  el("toast").textContent = msg;
+  el("toast").classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el("toast").classList.remove("show"), 2200);
+}
+function setQuickDest(d){
+  quickDest = d;
+  el("q_dest").querySelectorAll("button").forEach(b=>b.classList.toggle("is-on", b.dataset.dest===d));
+  el("q_prio").style.display = d==="pendiente" ? "" : "none";
+  el("q_hint").textContent = d==="pendiente" ? "Un renglón vacío separa dos pendientes."
+    : d==="nota" ? "Se suma a la nota de hoy."
+    : "Se suma a lo que ya haya en la bitácora de hoy.";
+}
+function openQuick(){
+  const domingo = parseDate(todayStr()).getDay()===0; // la bitácora va de lunes a sábado
+  el("q_dest").querySelector('[data-dest="bitacora"]').style.display = domingo ? "none" : "";
+  el("q_prio").innerHTML = `<span>Prioridad</span> ${prioButtons("media")}`;
+  bindPrioButtons(el("q_prio"));
+  setQuickDest(currentView==="log" && !domingo ? "bitacora" : "pendiente");
+  el("quickOverlay").classList.add("show");
+  setTimeout(()=>el("q_text").focus(), 60);
+}
+function closeQuick(){ el("quickOverlay").classList.remove("show"); }
+el("fab").onclick = openQuick;
+el("quickClose").onclick = el("quickCancel").onclick = closeQuick;
+el("q_dest").querySelectorAll("button").forEach(b=>{ b.onclick = ()=>setQuickDest(b.dataset.dest); });
+el("quickSave").onclick = ()=>{
+  const texto = el("q_text").value.trim();
+  if(!texto){ el("q_text").focus(); return; }
+  const hoy = todayStr();
+  if(quickDest==="pendiente"){
+    const prioridad = el("q_prio").querySelector(".prio-group").dataset.value;
+    const ahora = Date.now();
+    splitPendientes(texto).forEach((t,i)=>state.pendientes.push({id:uid(), texto:t, fecha:"", prioridad, hecho:false, createdAt:ahora+i}));
+  } else if(quickDest==="nota"){
+    const n = state.notas.find(x=>x.fecha===hoy);
+    if(n){ n.texto = (n.texto ? n.texto+"\n\n" : "") + texto; n.updatedAt = Date.now(); }
+    else state.notas.push({id:uid(), fecha:hoy, texto, updatedAt:Date.now()});
+  } else {
+    const lunes = fmtDate(mondayOf(parseDate(hoy)));
+    state.logWeeks = state.logWeeks || [];
+    if(!state.logWeeks.includes(lunes)){ state.logWeeks.push(lunes); state.logWeeks.sort(); }
+    state.weeklyLog = state.weeklyLog || {};
+    state.weeklyLog[hoy] = (state.weeklyLog[hoy] ? state.weeklyLog[hoy]+"\n" : "") + texto;
+  }
+  save();
+  el("q_text").value = "";
+  closeQuick();
+  updateTopStats();
+  if(currentView==="log") renderLog();
+  if(currentView==="notas") renderNotas();
+  toast({pendiente:"Guardado en Pendientes", nota:"Guardado en la nota de hoy", bitacora:"Guardado en la bitácora de hoy"}[quickDest]);
+};
+el("q_text").addEventListener("keydown", e=>{
+  if((e.ctrlKey||e.metaKey) && e.key==="Enter"){ e.preventDefault(); el("quickSave").click(); }
+});
+
+/* ================= PERSONALIZAR ================= */
+function renderPrefList(){
+  el("prefList").innerHTML = menuPrefs.orden.map((v,i)=>{
+    const src = navBtn(v);
+    return `<div class="pref-item" data-v="${v}">
+      <span class="pref-name">${src.querySelector(".ico").textContent} ${escapeHtml(src.querySelector(".nav-label").textContent)}</span>
+      <label title="Mostrar en la barra de abajo del celular"><input type="checkbox" class="pref-abajo" ${menuPrefs.abajo.includes(v)?"checked":""}> Abajo</label>
+      <button type="button" class="pref-up" aria-label="Subir" ${i===0?"disabled":""}>▲</button>
+      <button type="button" class="pref-down" aria-label="Bajar" ${i===menuPrefs.orden.length-1?"disabled":""}>▼</button>
+    </div>`;
+  }).join("");
+  el("prefList").querySelectorAll(".pref-item").forEach(row=>{
+    const v = row.dataset.v;
+    const mover = paso=>{
+      const i = menuPrefs.orden.indexOf(v);
+      menuPrefs.orden.splice(i,1);
+      menuPrefs.orden.splice(i+paso,0,v);
+      menuChanged();
+    };
+    row.querySelector(".pref-up").onclick = ()=>mover(-1);
+    row.querySelector(".pref-down").onclick = ()=>mover(1);
+    row.querySelector(".pref-abajo").onchange = e=>{
+      if(!e.target.checked) menuPrefs.abajo = menuPrefs.abajo.filter(x=>x!==v);
+      else if(menuPrefs.abajo.length>=4){ e.target.checked = false; toast("En la barra entran hasta 4"); return; }
+      else menuPrefs.abajo.push(v);
+      menuChanged();
+    };
+  });
+}
+function menuChanged(){ saveMenu(); applyMenu(); updateTopStats(); renderPrefList(); }
+function esOscuro(){ return document.documentElement.dataset.theme==="dark"; }
+function applyTheme(oscuro){
+  if(oscuro) document.documentElement.dataset.theme = "dark";
+  else delete document.documentElement.dataset.theme;
+  el("themeBtn").textContent = oscuro ? "☀️ Modo claro" : "🌙 Modo oscuro";
+  document.querySelector('meta[name="theme-color"]').content = oscuro ? "#0F131C" : "#1C2333";
+  if(window.Chart){
+    Chart.defaults.color = oscuro ? "#C3CADA" : "#666";
+    Chart.defaults.borderColor = oscuro ? "rgba(255,255,255,.12)" : "rgba(0,0,0,.1)";
+  }
+}
+applyTheme(esOscuro());
+el("themeBtn").onclick = ()=>{
+  const oscuro = !esOscuro();
+  try{ localStorage.setItem("planificador_tema", oscuro?"oscuro":"claro"); }catch(e){}
+  applyTheme(oscuro);
+  if(currentView==="dashboard") render();
+};
+el("prefBtn").onclick = ()=>{ el("installMsg").style.display = "none"; renderPrefList(); el("prefOverlay").classList.add("show"); };
+el("prefClose").onclick = el("prefDone").onclick = ()=>el("prefOverlay").classList.remove("show");
+el("prefReset").onclick = ()=>{ menuPrefs = {orden:MENU_ORIGINAL.slice(), abajo:["log","notas"]}; menuChanged(); };
+
+/* ================= INSTALAR COMO APLICACIÓN ================= */
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); installPrompt = e; });
+window.addEventListener("appinstalled", ()=>{ installPrompt = null; toast("Aplicación instalada"); });
+el("installBtn").onclick = async ()=>{
+  const msg = el("installMsg");
+  const decir = t=>{ msg.textContent = t; msg.style.display = ""; };
+  if(window.matchMedia("(display-mode: standalone)").matches || navigator.standalone) return decir("Ya la estás usando como aplicación.");
+  if(installPrompt){
+    const p = installPrompt; installPrompt = null;
+    p.prompt();
+    await p.userChoice;
+    return;
+  }
+  if(/iphone|ipad|ipod/i.test(navigator.userAgent)) return decir("En iPhone: abrila en Safari, tocá Compartir y elegí \"Agregar a inicio\".");
+  decir("Abrí el menú del navegador (⋮) y elegí \"Instalar aplicación\" o \"Agregar a la pantalla principal\". Si no aparece, puede que ya esté instalada.");
+};
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 
 /* ================= DISEÑOS 3D ================= */
 const EDITOR_3D_URL = "editor3d.html";   // mismo directorio que el planificador
