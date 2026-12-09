@@ -23,3 +23,4 @@ La página publicada es `index.html` (GitHub Pages).
 - El modo oscuro no llega a Control de remitos ni al editor 3D (son páginas aparte).
 - Sin probar: instalación real en celular y PC.
 - Versión 7: nuevo ícono de la aplicación (casillas con barras de colores, fondo azul). Las otras propuestas de ícono quedan fuera del repo, en la carpeta de pruebas.
+- Versión 8: en iPhone, "Instalar aplicación" explica los pasos de Safari (con una flecha hacia Compartir) y, si se abrió en Chrome, ofrece "Copiar link" para pegarlo en Safari. Apple no permite instalar con un solo botón.

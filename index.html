@@ -648,6 +648,11 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
 .view{padding-bottom:90px;}
 .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);z-index:60;background:#1C2333;color:#fff;border-radius:999px;padding:9px 18px;font-size:13px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s;}
 .toast.show{opacity:1;}
+.ios-hint{position:fixed;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom));z-index:70;display:none;flex-direction:column;align-items:center;gap:2px;}
+.ios-hint.show{display:flex;}
+.ios-hint-box{background:#1C2333;color:#fff;border-radius:12px;padding:10px 16px;font-size:14px;line-height:1.5;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.35);}
+.ios-hint-arrow{color:#FFD54A;text-shadow:0 1px 4px rgba(0,0,0,.5);font-size:26px;line-height:1;animation:iosrebote 1s infinite;}
+@keyframes iosrebote{0%,100%{transform:translateY(0);}50%{transform:translateY(6px);}}
 @media(max-width:768px){
   .fab{right:14px;bottom:calc(80px + env(safe-area-inset-bottom));}
   .toast{bottom:calc(146px + env(safe-area-inset-bottom));}
@@ -712,7 +717,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
     </nav>
     <div class="sync-status" id="syncStatus"><span class="sync-dot" id="syncDot"></span><span id="syncText">Sincronización no configurada</span></div>
     <!-- Cambiar este número en cada subida -->
-    <div class="app-version" data-corta="v7">Versión 7 · 09/12/2026</div>
+    <div class="app-version" data-corta="v8">Versión 8 · 09/12/2026</div>
     <div class="sidebar-foot" style="flex-wrap:wrap;">
       <button id="prefBtn" style="width:100%;margin-bottom:6px;">🎨 Personalizar</button>
       <button id="syncBtn" style="width:100%;margin-bottom:6px;">⚙ Sincronización</button>
@@ -953,6 +958,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
 <!-- Botón + para anotar desde cualquier pantalla -->
 <button type="button" class="fab" id="fab" aria-label="Anotar rápido" title="Anotar rápido">+</button>
 <div class="toast" id="toast" role="status"></div>
+<div class="ios-hint" id="iosHint" role="status" onclick="this.classList.remove('show')"><div class="ios-hint-box">1. Tocá <b>Compartir</b><br>2. Elegí <b>Agregar a inicio</b></div><div class="ios-hint-arrow">▼</div></div>
 <div class="overlay" id="quickOverlay">
   <div class="modal" style="width:520px;">
     <div class="mtitle"><span>Anotar rápido</span><button id="quickClose" type="button">&times;</button></div>
@@ -4371,7 +4377,29 @@ el("installBtn").onclick = async ()=>{
     await p.userChoice;
     return;
   }
-  if(/iphone|ipad|ipod/i.test(navigator.userAgent)) return decir("En iPhone: abrila en Safari, tocá Compartir y elegí \"Agregar a inicio\".");
+  const ua = navigator.userAgent;
+  const esIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if(esIOS){
+    const esIpad = /ipad/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if(/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//i.test(ua)){
+      msg.innerHTML = '<b>En iPhone solo se instala desde Safari.</b><br>1. Tocá <b>Copiar link</b>.<br>2. Abrí <b>Safari</b> y pegalo en la barra de arriba.<br>3. Ahí tocá <b>Instalar aplicación</b> otra vez.<div style="margin-top:8px;"><button type="button" class="btn" id="copyLinkBtn">Copiar link</button></div>';
+      msg.style.display = "";
+      el("copyLinkBtn").onclick = async ()=>{
+        const url = location.href.split("#")[0];
+        try{ await navigator.clipboard.writeText(url); toast("Link copiado"); }
+        catch(e){ window.prompt("Copiá este link:", url); }
+      };
+      return;
+    }
+    msg.innerHTML = '<b>Para instalarla en iPhone:</b><br>1. Tocá <b>Compartir</b> ' + (esIpad ? '(arriba a la derecha)' : '(el cuadrado con flecha, abajo en el centro)') + '.<br>2. Deslizá y tocá <b>Agregar a inicio</b>.<br>3. Tocá <b>Agregar</b>.';
+    msg.style.display = "";
+    if(!esIpad){
+      el("prefOverlay").classList.remove("show");
+      const h = el("iosHint"); h.classList.add("show");
+      setTimeout(()=>h.classList.remove("show"), 9000);
+    }
+    return;
+  }
   decir("Abrí el menú del navegador (⋮) y elegí \"Instalar aplicación\" o \"Agregar a la pantalla principal\". Si no aparece, puede que ya esté instalada.");
 };
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
