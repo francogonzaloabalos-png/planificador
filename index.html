@@ -306,6 +306,11 @@ table.data tbody tr:hover{background:var(--line-soft);cursor:pointer;}
 .pen-item button.pen-star{font-size:16px;line-height:1.2;}
 .pen-item.is-first button.pen-star{color:var(--red);}
 .pen-done{margin-top:12px;font-size:12.5px;}
+.pen-hint{font-size:12.5px;background:#FFF6D6;border:1px solid #EBCB62;border-radius:var(--radius);padding:8px 10px;}
+.pick-item{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:6px;padding:9px 10px;margin-bottom:6px;cursor:pointer;}
+.pick-item input{width:18px;height:18px;flex:none;accent-color:var(--accent);}
+.pick-item span{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;}
+.pick-item small{color:var(--ink-soft);}
 .pen-done summary{cursor:pointer;color:var(--ink-soft);}
 @media(max-width:1000px){.np-grid{grid-template-columns:minmax(0,1fr);}.np-grid .pen-box{order:-1;}}
 
@@ -625,7 +630,7 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
     </nav>
     <div class="sync-status" id="syncStatus"><span class="sync-dot" id="syncDot"></span><span id="syncText">Sincronización no configurada</span></div>
     <!-- Cambiar este número en cada subida -->
-    <div class="app-version" data-corta="v1">Versión 1 · 09/12/2026</div>
+    <div class="app-version" data-corta="v2">Versión 2 · 09/12/2026</div>
     <div class="sidebar-foot" style="flex-wrap:wrap;">
       <button id="syncBtn" style="width:100%;margin-bottom:6px;">⚙ Sincronización</button>
       <button id="exportExcelBtn" style="width:100%;margin-bottom:6px;">📊 Exportar a Excel</button>
@@ -830,6 +835,7 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
     <div class="mbody">
       <div class="field"><label>Fecha</label><input type="date" id="n_date"></div>
       <div class="field"><label>Nota (texto libre)</label><textarea id="n_text" rows="10" placeholder="Escribí notas, observaciones, pendientes o novedades del día..."></textarea></div>
+      <div class="pen-hint">Tip: dejá un <b>renglón vacío</b> entre cosas distintas. Al pasar a pendientes, cada bloque queda como un pendiente aparte.</div>
     </div>
     <div class="mfoot">
       <button class="btn danger" id="noteDelete" type="button">Eliminar</button>
@@ -837,6 +843,21 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
         <button class="btn ghost" id="noteCancel" type="button">Cancelar</button>
         <button class="btn accent" id="noteSave" type="button">Guardar</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: pasar nota a pendientes -->
+<div class="overlay" id="pickOverlay">
+  <div class="modal" style="width:540px;">
+    <div class="mtitle"><span>Pasar a pendientes</span><button id="pickClose" type="button">&times;</button></div>
+    <div class="mbody">
+      <div class="pen-hint">Cada renglón vacío separa un pendiente. Desmarcá los que no quieras.</div>
+      <div id="pickList"></div>
+    </div>
+    <div class="mfoot">
+      <button class="btn ghost" id="pickCancel" type="button">Cancelar</button>
+      <button class="btn accent" id="pickAdd" type="button">Agregar</button>
     </div>
   </div>
 </div>
@@ -3715,10 +3736,7 @@ function bindPendientes(){
       const marcado = sel && sel.anchorNode && btn.closest(".note-card").contains(sel.anchorNode) ? sel.toString().trim() : "";
       const texto = marcado || (n.texto||"").trim();
       if(!texto){ alert("Esa nota está vacía."); return; }
-      penDraft.texto = texto;
-      el("penText").value = texto;
-      el("penText").focus();
-      el("penText").scrollIntoView({block:"nearest"});
+      openPenPicker(texto);
     };
   });
 }
@@ -3734,6 +3752,38 @@ function fmtDayTitle(dateStr){
     return fa(dateStr);
   }
 }
+
+/* Un renglón vacío separa pendientes; un Enter solo sigue en el mismo */
+function splitPendientes(texto){
+  return String(texto||"").replace(/\r/g,"").split(/\n\s*\n/).map(t=>t.trim()).filter(Boolean);
+}
+let pickBlocks = [];
+function openPenPicker(texto){
+  pickBlocks = splitPendientes(texto);
+  const yaEstan = new Set((state.pendientes||[]).filter(p=>!p.hecho).map(p=>p.texto));
+  el("pickList").innerHTML = pickBlocks.map((t,i)=>`<label class="pick-item">
+    <input type="checkbox" data-i="${i}" ${yaEstan.has(t)?"":"checked"}>
+    <span>${escapeHtml(t)}${yaEstan.has(t)?`<br><small>Ya está en pendientes</small>`:""}</span>
+  </label>`).join("");
+  el("pickList").onchange = updatePickCount;
+  updatePickCount();
+  el("pickOverlay").classList.add("show");
+}
+function updatePickCount(){
+  const n = el("pickList").querySelectorAll("input:checked").length;
+  el("pickAdd").textContent = n ? `Agregar ${n} pendiente${n>1?"s":""}` : "Agregar";
+  el("pickAdd").disabled = !n;
+}
+function closePenPicker(){ el("pickOverlay").classList.remove("show"); }
+el("pickClose").onclick = el("pickCancel").onclick = closePenPicker;
+el("pickAdd").onclick = ()=>{
+  const ahora = Date.now();
+  el("pickList").querySelectorAll("input:checked").forEach((c,orden)=>{
+    state.pendientes.push({id:uid(), texto:pickBlocks[+c.dataset.i], fecha:"", primero:false, hecho:false, createdAt:ahora+orden});
+  });
+  save(); updatePenBadge(); closePenPicker();
+  if(currentView === "notas") renderNotas();
+};
 
 function renderNotas(){
   state.notas = Array.isArray(state.notas) ? state.notas : [];
@@ -3793,7 +3843,7 @@ function renderNotas(){
               ${isToday ? `<span class="badge en_curso">Hoy</span>` : ''}
             </div>
             <div style="display:flex;gap:6px;align-items:center;">
-              <button class="btn ghost small note-to-pen" data-id="${n.id}" title="Copiar a pendientes (si marcás una parte del texto, copia solo esa parte)">Pasar a pendiente →</button>
+              <button class="btn ghost small note-to-pen" data-id="${n.id}" title="Elegir qué pasa a pendientes (si marcás una parte del texto, usa solo esa parte)">Pasar a pendiente →</button>
               <button class="btn ghost small edit-note" data-id="${n.id}" title="Editar nota" style="display:inline-flex;align-items:center;gap:5px;">
                 <span>✏️</span><span>Editar</span>
               </button>
@@ -3807,7 +3857,8 @@ function renderNotas(){
     html += `</div>`;
   }
 
-  viewEl.innerHTML = `<div class="np-grid"><div style="min-width:0;">${html}</div>${pendientesHtml()}</div>`;
+  const tip = `<div class="pen-hint" style="margin-bottom:12px;">Para separar pendientes dejá un <b>renglón vacío</b> en la nota. Un Enter solo sigue en el mismo pendiente.</div>`;
+  viewEl.innerHTML = `<div class="np-grid"><div style="min-width:0;">${tip}${html}</div>${pendientesHtml()}</div>`;
   bindPendientes();
 
   if(el("addNoteBtn")) el("addNoteBtn").onclick = ()=> openNoteModal(null);

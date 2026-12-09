@@ -14,3 +14,4 @@ La página publicada es `index.html` (GitHub Pages).
 - Bitácora ya no guarda sola al abrir si no había semanas (para no pisar datos de la nube).
 
 - Corregido: el buscador de Notas ya no pierde el cursor al escribir.
+- Versión 2: "Pasar a pendiente" abre una ventana con casillas ya marcadas. Un renglón vacío separa pendientes; un Enter solo sigue en el mismo. Lo que ya está pendiente aparece desmarcado.
