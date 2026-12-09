@@ -728,7 +728,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
     </nav>
     <div class="sync-status" id="syncStatus"><span class="sync-dot" id="syncDot"></span><span id="syncText">Sincronización no configurada</span></div>
     <!-- Cambiar este número en cada subida -->
-    <div class="app-version" data-corta="v9">Versión 9 · 09/12/2026</div>
+    <div class="app-version" data-corta="v10">Versión 10 · 09/12/2026</div>
     <div class="sidebar-foot" style="flex-wrap:wrap;">
       <button id="prefBtn" style="width:100%;margin-bottom:6px;">🎨 Personalizar</button>
       <button id="syncBtn" style="width:100%;margin-bottom:6px;">⚙ Sincronización</button>
@@ -4392,8 +4392,10 @@ el("prefReset").onclick = ()=>{ menuPrefs = {orden:MENU_ORIGINAL.slice(), abajo:
 let installPrompt = null;
 window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); installPrompt = e; });
 window.addEventListener("appinstalled", ()=>{ installPrompt = null; toast("Aplicación instalada"); });
-const yaInstalada = ()=>window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+// Si no está en una pestaña normal del navegador (Chrome, Edge, etc. la abren de distinta forma), es que ya es una aplicación.
+const yaInstalada = ()=>!window.matchMedia("(display-mode: browser)").matches || !!navigator.standalone;
 if(yaInstalada()) el("installBtn").hidden = true;
+window.addEventListener("appinstalled", ()=>{ el("installBtn").hidden = true; });
 let flechaPendiente = false;
 const cerrarInstalar = ()=>{
   el("installOverlay").classList.remove("show");
@@ -4409,7 +4411,7 @@ el("installBtn").onclick = async ()=>{
   const mostrar = ()=>el("installOverlay").classList.add("show");
   const decir = t=>{ msg.textContent = t; mostrar(); };
   flechaPendiente = false;
-  if(window.matchMedia("(display-mode: standalone)").matches || navigator.standalone) return decir("Ya la estás usando como aplicación.");
+  if(yaInstalada()) return decir("Ya la estás usando como aplicación.");
   if(installPrompt){
     const p = installPrompt; installPrompt = null;
     p.prompt();
