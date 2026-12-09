@@ -297,19 +297,27 @@ table.data tbody tr:hover{background:var(--line-soft);cursor:pointer;}
 .pen-add-row label{display:flex;gap:5px;align-items:center;}
 .pen-add-row .btn{margin-left:auto;}
 .pen-item{display:flex;gap:9px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-top:6px;}
-.pen-item.is-first{border-color:var(--red);border-width:2px;}
+.pen-item.is-alta{border-color:var(--red);border-width:2px;}
+.prio-group{display:inline-flex;gap:5px;align-items:center;flex-wrap:wrap;}
+.pen-item button.prio-btn,.prio-btn,.pen-item select.prio-select{width:84px;height:28px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px;font-weight:600;flex:none;cursor:pointer;}
+.prio-btn{padding:0;}
+.pen-item select.prio-select{padding:0 6px;}
+.prio-alta.is-on,.pen-item select.prio-alta{background:#A32D2D;border-color:#A32D2D;color:#fff;}
+.prio-media.is-on,.pen-item select.prio-media{background:#FAC775;border-color:#E0A94A;color:#412402;}
+.prio-baja.is-on,.pen-item select.prio-baja{background:#D3D1C7;border-color:#B4B2A9;color:#2C2C2A;}
+.pen-item select.prio-select option{background:#fff;color:#1C2333;}
 .pen-item input{width:18px;height:18px;margin-top:1px;flex:none;accent-color:var(--accent);cursor:pointer;}
 .pen-text{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;}
 .pen-meta{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;}
 .pen-item.is-done .pen-text{text-decoration:line-through;color:var(--ink-soft);}
 .pen-item button{background:none;border:none;color:var(--ink-soft);padding:0 2px;flex:none;}
-.pen-item button.pen-star{font-size:16px;line-height:1.2;}
-.pen-item.is-first button.pen-star{color:var(--red);}
 .pen-done{margin-top:12px;font-size:12.5px;}
 .pen-hint{font-size:12.5px;background:#FFF6D6;border:1px solid #EBCB62;border-radius:var(--radius);padding:8px 10px;}
-.pick-item{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:6px;padding:9px 10px;margin-bottom:6px;cursor:pointer;}
+.pick-item{border:1px solid var(--line);border-radius:6px;padding:9px 10px;margin-bottom:6px;}
+.pick-item label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;margin-bottom:8px;}
 .pick-item input{width:18px;height:18px;flex:none;accent-color:var(--accent);}
-.pick-item span{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;}
+.pick-item label span{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;}
+.pick-item .prio-group{padding-left:28px;}
 .pick-item small{color:var(--ink-soft);}
 .pen-done summary{cursor:pointer;color:var(--ink-soft);}
 @media(max-width:1000px){.np-grid{grid-template-columns:minmax(0,1fr);}.np-grid .pen-box{order:-1;}}
@@ -630,7 +638,7 @@ table.xl-conciliation tbody td:nth-child(-n+5){position:sticky;top:10px;vertical
     </nav>
     <div class="sync-status" id="syncStatus"><span class="sync-dot" id="syncDot"></span><span id="syncText">Sincronización no configurada</span></div>
     <!-- Cambiar este número en cada subida -->
-    <div class="app-version" data-corta="v2">Versión 2 · 09/12/2026</div>
+    <div class="app-version" data-corta="v3">Versión 3 · 09/12/2026</div>
     <div class="sidebar-foot" style="flex-wrap:wrap;">
       <button id="syncBtn" style="width:100%;margin-bottom:6px;">⚙ Sincronización</button>
       <button id="exportExcelBtn" style="width:100%;margin-bottom:6px;">📊 Exportar a Excel</button>
@@ -2136,7 +2144,7 @@ function escapeHtml(str){
 function escapeAttr(str){ return escapeHtml(str); }
 
 /* ================= INDICADORES ================= */
-function normalize(s){ s.indicators = s.indicators || []; s.tasks = s.tasks || []; s.stages = s.stages || []; s.members = s.members || []; s.remitos = s.remitos || []; s.movs = s.movs || []; s.conteos = s.conteos || []; s.notas = Array.isArray(s.notas) ? s.notas : []; s.pendientes = Array.isArray(s.pendientes) ? s.pendientes : []; s.disenos = Array.isArray(s.disenos) ? s.disenos : []; s.links = Array.isArray(s.links) ? s.links : []; return s; }
+function normalize(s){ s.indicators = s.indicators || []; s.tasks = s.tasks || []; s.stages = s.stages || []; s.members = s.members || []; s.remitos = s.remitos || []; s.movs = s.movs || []; s.conteos = s.conteos || []; s.notas = Array.isArray(s.notas) ? s.notas : []; s.pendientes = Array.isArray(s.pendientes) ? s.pendientes : []; s.pendientes.forEach(p=>{ if(!p.prioridad) p.prioridad = p.primero ? "alta" : "media"; delete p.primero; }); s.disenos = Array.isArray(s.disenos) ? s.disenos : []; s.links = Array.isArray(s.links) ? s.links : []; return s; }
 
 const N = v => parseFloat(v) || 0;
 const toMin = t => { if(!t) return null; const [h,m] = t.split(":").map(Number); return h*60+m; };
@@ -3651,7 +3659,24 @@ function xlDrawBusq(){
 /* ================= NOTAS ================= */
 let editingNoteId = null;
 const noteFilters = { date: "", search: "" };
-const penDraft = { texto: "", fecha: "", primero: false };
+const penDraft = { texto: "", fecha: "", prioridad: "media" };
+const PRIOS = [["alta","Alta"],["media","Media"],["baja","Baja"]];
+function prioRank(p){ const i = PRIOS.findIndex(x=>x[0]===p.prioridad); return i<0 ? 1 : i; }
+function prioButtons(sel){
+  return `<div class="prio-group" data-value="${sel}">${PRIOS.map(([k,l])=>
+    `<button type="button" class="prio-btn prio-${k} ${k===sel?"is-on":""}" data-prio="${k}" aria-pressed="${k===sel}">${l}</button>`).join("")}</div>`;
+}
+function bindPrioButtons(root, onPick){
+  root.querySelectorAll(".prio-group").forEach(g=>{
+    g.querySelectorAll(".prio-btn").forEach(btn=>{
+      btn.onclick = ()=>{
+        g.dataset.value = btn.dataset.prio;
+        g.querySelectorAll(".prio-btn").forEach(b=>{ b.classList.toggle("is-on", b===btn); b.setAttribute("aria-pressed", String(b===btn)); });
+        if(onPick) onPick(btn.dataset.prio);
+      };
+    });
+  });
+}
 let penDoneOpen = false;
 
 function penItemHtml(p){
@@ -3661,12 +3686,11 @@ function penItemHtml(p){
   else if(p.fecha) when = p.fecha < hoy ? `<span class="badge atrasado">Atrasado · ${fa(p.fecha)}</span>`
     : p.fecha === hoy ? `<span class="badge en_curso">Hoy</span>`
     : `<span class="badge pendiente">Para el ${fa(p.fecha)}</span>`;
-  const first = p.primero && !p.hecho;
-  const meta = (first ? `<span class="badge atrasado">Primero</span>` : "") + when;
-  return `<div class="pen-item ${p.hecho?"is-done":""} ${first?"is-first":""}" data-id="${p.id}">
+  const prio = PRIOS[prioRank(p)][0];
+  return `<div class="pen-item ${p.hecho?"is-done":""} ${prio==="alta"&&!p.hecho?"is-alta":""}" data-id="${p.id}">
     <input type="checkbox" class="pen-check" ${p.hecho?"checked":""} title="Marcar como listo" aria-label="Marcar como listo">
-    <div style="flex:1;min-width:0;"><div class="pen-text">${escapeHtml(p.texto||"")}</div>${meta?`<div class="pen-meta">${meta}</div>`:""}</div>
-    ${p.hecho ? "" : `<button type="button" class="pen-star" title="${p.primero?"Quitar de primero":"Hacer primero"}" aria-label="Hacer primero">${p.primero?"★":"☆"}</button>`}
+    <div style="flex:1;min-width:0;"><div class="pen-text">${escapeHtml(p.texto||"")}</div>${when?`<div class="pen-meta">${when}</div>`:""}</div>
+    ${p.hecho ? "" : `<select class="prio-select prio-${prio}" title="Cambiar prioridad" aria-label="Prioridad">${PRIOS.map(([k,l])=>`<option value="${k}" ${k===prio?"selected":""}>${l}</option>`).join("")}</select>`}
     <button type="button" class="pen-del" title="Eliminar" aria-label="Eliminar">✕</button>
   </div>`;
 }
@@ -3674,7 +3698,7 @@ function penItemHtml(p){
 function pendientesHtml(){
   const todos = state.pendientes || [];
   const abiertos = todos.filter(p=>!p.hecho).sort((a,b)=>
-    (b.primero?1:0)-(a.primero?1:0) || (a.fecha||"9999").localeCompare(b.fecha||"9999") || (a.createdAt||0)-(b.createdAt||0));
+    prioRank(a)-prioRank(b) || (a.fecha||"9999").localeCompare(b.fecha||"9999") || (a.createdAt||0)-(b.createdAt||0));
   const hechos = todos.filter(p=>p.hecho).sort((a,b)=>(b.hechoAt||0)-(a.hechoAt||0));
   return `<div class="pen-box">
     <h3>Para no olvidar (${abiertos.length})</h3>
@@ -3682,7 +3706,9 @@ function pendientesHtml(){
       <textarea id="penText" rows="2" placeholder="Anotar algo que tengo que hacer...">${escapeHtml(penDraft.texto)}</textarea>
       <div class="pen-add-row">
         <label>Para el <input type="date" id="penDate" value="${escapeAttr(penDraft.fecha)}"></label>
-        <label><input type="checkbox" id="penFirst" ${penDraft.primero?"checked":""}> Primero</label>
+        </div>
+      <div class="pen-add-row" id="penPrio">
+        <span>Prioridad</span> ${prioButtons(penDraft.prioridad)}
         <button type="button" class="btn accent small" id="penAdd">Agregar</button>
       </div>
     </div>
@@ -3695,12 +3721,12 @@ function bindPendientes(){
   const redraw = ()=>{ save(); updatePenBadge(); renderNotas(); };
   el("penText").oninput = e=>{ penDraft.texto = e.target.value; };
   el("penDate").onchange = e=>{ penDraft.fecha = e.target.value; };
-  el("penFirst").onchange = e=>{ penDraft.primero = e.target.checked; };
+  bindPrioButtons(el("penPrio"), v=>{ penDraft.prioridad = v; });
   const add = ()=>{
     const texto = el("penText").value.trim();
     if(!texto){ el("penText").focus(); return; }
-    state.pendientes.push({id:uid(), texto, fecha:el("penDate").value, primero:el("penFirst").checked, hecho:false, createdAt:Date.now()});
-    penDraft.texto = ""; penDraft.fecha = ""; penDraft.primero = false;
+    state.pendientes.push({id:uid(), texto, fecha:el("penDate").value, prioridad:penDraft.prioridad, hecho:false, createdAt:Date.now()});
+    penDraft.texto = ""; penDraft.fecha = ""; penDraft.prioridad = "media";
     redraw();
   };
   el("penAdd").onclick = add;
@@ -3718,8 +3744,8 @@ function bindPendientes(){
       p.hechoEl = p.hecho ? todayStr() : "";
       redraw();
     };
-    const star = row.querySelector(".pen-star");
-    if(star) star.onclick = ()=>{ const p = find(); if(!p) return; p.primero = !p.primero; redraw(); };
+    const prio = row.querySelector(".prio-select");
+    if(prio) prio.onchange = ()=>{ const p = find(); if(!p) return; p.prioridad = prio.value; redraw(); };
     row.querySelector(".pen-del").onclick = ()=>{
       if(!confirm("¿Eliminar este pendiente?")) return;
       state.pendientes = state.pendientes.filter(p=>p.id!==row.dataset.id);
@@ -3761,10 +3787,14 @@ let pickBlocks = [];
 function openPenPicker(texto){
   pickBlocks = splitPendientes(texto);
   const yaEstan = new Set((state.pendientes||[]).filter(p=>!p.hecho).map(p=>p.texto));
-  el("pickList").innerHTML = pickBlocks.map((t,i)=>`<label class="pick-item">
-    <input type="checkbox" data-i="${i}" ${yaEstan.has(t)?"":"checked"}>
-    <span>${escapeHtml(t)}${yaEstan.has(t)?`<br><small>Ya está en pendientes</small>`:""}</span>
-  </label>`).join("");
+  el("pickList").innerHTML = pickBlocks.map((t,i)=>`<div class="pick-item">
+    <label>
+      <input type="checkbox" data-i="${i}" ${yaEstan.has(t)?"":"checked"}>
+      <span>${escapeHtml(t)}${yaEstan.has(t)?`<br><small>Ya está en pendientes</small>`:""}</span>
+    </label>
+    ${prioButtons("media")}
+  </div>`).join("");
+  bindPrioButtons(el("pickList"));
   el("pickList").onchange = updatePickCount;
   updatePickCount();
   el("pickOverlay").classList.add("show");
@@ -3779,7 +3809,7 @@ el("pickClose").onclick = el("pickCancel").onclick = closePenPicker;
 el("pickAdd").onclick = ()=>{
   const ahora = Date.now();
   el("pickList").querySelectorAll("input:checked").forEach((c,orden)=>{
-    state.pendientes.push({id:uid(), texto:pickBlocks[+c.dataset.i], fecha:"", primero:false, hecho:false, createdAt:ahora+orden});
+    state.pendientes.push({id:uid(), texto:pickBlocks[+c.dataset.i], fecha:"", prioridad:c.closest(".pick-item").querySelector(".prio-group").dataset.value, hecho:false, createdAt:ahora+orden});
   });
   save(); updatePenBadge(); closePenPicker();
   if(currentView === "notas") renderNotas();

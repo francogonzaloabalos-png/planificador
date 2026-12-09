@@ -15,3 +15,4 @@ La página publicada es `index.html` (GitHub Pages).
 
 - Corregido: el buscador de Notas ya no pierde el cursor al escribir.
 - Versión 2: "Pasar a pendiente" abre una ventana con casillas ya marcadas. Un renglón vacío separa pendientes; un Enter solo sigue en el mismo. Lo que ya está pendiente aparece desmarcado.
+- Versión 3: se reemplazó "Primero" y la estrella por prioridad Alta / Media / Baja (`prioridad` en cada pendiente), igual al anotar, al pasar desde una nota y en la lista. Lo viejo marcado como Primero pasa a Alta, el resto a Media.
