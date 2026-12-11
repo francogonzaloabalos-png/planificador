@@ -287,6 +287,22 @@ table.data tbody tr:hover{background:var(--line-soft);cursor:pointer;}
 .nav button[data-view="log"].active,.nav button[data-view="notas"].active{box-shadow:inset 0 0 0 3px #fff;}
 .nav button[data-view="notas"] .badge{margin-left:auto;}
 .nav button[data-view="notas"] .nav-label{white-space:normal;line-height:1.25;}
+/* grupos del menú */
+.nav-grupo{display:flex;flex-direction:column;gap:4px;}
+.nav-grupo + .nav-grupo{margin-top:6px;}
+.nav-grupo-items{display:flex;flex-direction:column;gap:4px;}
+.nav .nav-titulo{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:rgba(255,255,255,.62);padding:4px 10px 2px;}
+.nav .nav-grupo-tit{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:36px;background:transparent;border:0;border-top:1px solid rgba(255,255,255,.1);border-radius:0;color:rgba(255,255,255,.72);font:inherit;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:8px 10px 4px;cursor:pointer;}
+.nav .nav-grupo-tit:hover{color:#fff;background:transparent;transform:none;}
+.nav .nav-grupo-tit .flecha{font-size:12px;transition:transform .2s ease;}
+.nav-grupo.abierto .nav-grupo-tit .flecha{transform:rotate(90deg);}
+.nav-grupo:not(.fijo):not(.sin-titulo):not(.abierto) .nav-grupo-items{display:none;}
+@media(min-width:769px){
+  .sidebar-collapsed .nav .nav-titulo,.sidebar-collapsed .nav .nav-grupo-tit{display:none;}
+  .sidebar-collapsed .nav-grupo:not(.abierto) .nav-grupo-items{display:flex;}
+  .sidebar-collapsed .nav-grupo + .nav-grupo{border-top:1px solid rgba(255,255,255,.1);padding-top:6px;}
+}
+@media(max-width:768px){ .nav .nav-grupo-tit{min-height:44px;} .nav-grupo.todo-en-barra{display:none;} }
 
 .app-version{padding:0 14px 10px;font-size:11.5px;color:#FFD54A;}
 .sidebar-collapsed .app-version{font-size:0;text-align:center;padding:0 4px 8px;}
@@ -766,7 +782,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
     </nav>
     <div class="sync-status" id="syncStatus"><span class="sync-dot" id="syncDot"></span><span id="syncText">Sincronización no configurada</span></div>
     <!-- Cambiar este número en cada subida -->
-    <div class="app-version-row"><div class="app-version" data-corta="v19">Versión 19 · 09/12/2026</div><button type="button" class="upd-btn" id="updateBtn" title="Buscar una versión nueva" aria-label="Buscar actualización">🔄<span class="upd-txt"> Actualizar</span></button></div>
+    <div class="app-version-row"><div class="app-version" data-corta="v20">Versión 20 · 11/12/2026</div><button type="button" class="upd-btn" id="updateBtn" title="Buscar una versión nueva" aria-label="Buscar actualización">🔄<span class="upd-txt"> Actualizar</span></button></div>
     <div class="sidebar-foot" style="flex-wrap:wrap;">
       <button id="prefBtn" style="width:100%;margin-bottom:6px;">🎨 Personalizar</button>
       <button id="syncBtn" style="width:100%;margin-bottom:6px;">⚙ Sincronización</button>
@@ -1372,18 +1388,19 @@ function setSidebarCollapsed(collapsed){
   sidebarToggle.setAttribute("aria-expanded",String(!collapsed));
   sidebarToggle.setAttribute("aria-label",collapsed?"Expandir menú":"Contraer menú");
   sidebarToggle.title=collapsed?"Expandir menú":"Contraer menú";
-  document.querySelectorAll(".nav button").forEach(btn=>{btn.title=collapsed?(btn.querySelector(".nav-label")?.textContent||""):"";});
+  document.querySelectorAll(".nav button[data-view]").forEach(btn=>{btn.title=collapsed?(btn.querySelector(".nav-label")?.textContent||""):"";});
   try{localStorage.setItem("planificador_sidebar_collapsed",collapsed?"1":"0");}catch{}
 }
 let sidebarInitiallyCollapsed=false;
 try{sidebarInitiallyCollapsed=localStorage.getItem("planificador_sidebar_collapsed")==="1";}catch{}
 setSidebarCollapsed(sidebarInitiallyCollapsed);
 sidebarToggle.addEventListener("click",()=>setSidebarCollapsed(!document.querySelector(".shell").classList.contains("sidebar-collapsed")));
-document.querySelectorAll(".nav button").forEach(btn=>{
+document.querySelectorAll(".nav button[data-view]").forEach(btn=>{
   btn.addEventListener("click", ()=>{
-    document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
+    document.querySelectorAll(".nav button[data-view]").forEach(b=>b.classList.remove("active"));
     btn.classList.add("active");
     currentView = btn.dataset.view;
+    abrirGrupoDe(currentView);
 const titles = {gantt:"Diagrama de Gantt", kanban:"Tablero", table:"Listado de tareas", team:"Equipo", log:"Bitácora semanal", indicators:"Registro de indicadores", dashboard:"Dashboard de indicadores", stock:"Stock y remitos", "control-remitos":"Control de remitos", plantilla:"Plantilla de relevamiento", alertas:"Alertas de integridad", notas:"Notas y pendientes", disenos:"Diseños 3D", links:"Links y accesos"};
     el("viewTitle").textContent = titles[currentView];
     if(currentView === "notas") npTab = "notas";
@@ -1423,7 +1440,7 @@ function updatePenBadge(){
 }
 
 const MENU_KEY = "planificador_menu_v1";
-const MENU_ORIGINAL = Array.from(document.querySelectorAll(".nav button")).map(b=>b.dataset.view);
+const MENU_ORIGINAL = Array.from(document.querySelectorAll(".nav button[data-view]")).map(b=>b.dataset.view);
 const MOB_NOMBRE = {log:"Bitácora", notas:"Notas", "control-remitos":"Remitos", stock:"Stock", plantilla:"Plantilla", indicators:"Indicad.", disenos:"Diseños", dashboard:"Tablero ind."};
 function navBtn(v){ return document.querySelector(`.nav button[data-view="${v}"]`); }
 function limpiarMenu(c){
@@ -1459,13 +1476,69 @@ function menuDesdeLosDatos(){
   if(el("prefOverlay").classList.contains("show")) renderPrefList();
 }
 
-function applyMenu(){
+// Grupos del menú. "Mi día" es solo un título (no se pliega); Links va suelto; el resto en grupos que se abren y cierran.
+const MENU_GRUPOS = [
+  {id:"midia", titulo:"Mi día", fijo:true, vistas:["log","notas"]},
+  {id:"sueltos", vistas:["links"]},
+  {id:"proyecto", titulo:"Proyecto", vistas:["gantt","kanban","table","team"]},
+  {id:"deposito", titulo:"Depósito", vistas:["stock","control-remitos","plantilla","alertas"]},
+  {id:"otros", titulo:"Otros", vistas:["indicators","dashboard","disenos"]}
+];
+const GRUPOS_KEY = "planificador_grupos_abiertos";
+let gruposAbiertos = [];
+try{ gruposAbiertos = JSON.parse(localStorage.getItem(GRUPOS_KEY)) || []; }catch(e){}
+function grupoDe(v){ return MENU_GRUPOS.find(g=>g.vistas.includes(v)) || MENU_GRUPOS[MENU_GRUPOS.length-1]; }
+function pintarGrupo(id){
+  const caja = document.querySelector(`.nav-grupo[data-grupo="${id}"]`);
+  if(!caja) return;
+  const abierto = gruposAbiertos.includes(id);
+  caja.classList.toggle("abierto", abierto);
+  const t = caja.querySelector(".nav-grupo-tit");
+  if(t) t.setAttribute("aria-expanded", String(abierto));
+}
+function setGrupo(id, abierto){
+  gruposAbiertos = gruposAbiertos.filter(x=>x!==id);
+  if(abierto) gruposAbiertos.push(id);
+  try{ localStorage.setItem(GRUPOS_KEY, JSON.stringify(gruposAbiertos)); }catch(e){}
+  pintarGrupo(id);
+}
+function abrirGrupoDe(v){
+  const g = grupoDe(v);
+  if(g.titulo && !g.fijo && !gruposAbiertos.includes(g.id)) setGrupo(g.id, true);
+}
+function armarGrupos(){
   const nav = document.querySelector(".nav");
+  if(nav.querySelector(".nav-grupo")) return;
+  MENU_GRUPOS.forEach(g=>{
+    const caja = document.createElement("div");
+    caja.className = "nav-grupo" + (g.fijo ? " fijo" : "") + (g.titulo ? "" : " sin-titulo");
+    caja.dataset.grupo = g.id;
+    if(g.titulo && g.fijo){
+      caja.innerHTML = `<div class="nav-titulo">${g.titulo}</div>`;
+    } else if(g.titulo){
+      caja.innerHTML = `<button type="button" class="nav-grupo-tit" aria-expanded="false"><span>${g.titulo}</span><span class="flecha" aria-hidden="true">▸</span></button>`;
+      caja.querySelector(".nav-grupo-tit").onclick = ()=> setGrupo(g.id, !gruposAbiertos.includes(g.id));
+    }
+    const items = document.createElement("div");
+    items.className = "nav-grupo-items";
+    caja.appendChild(items);
+    nav.appendChild(caja);
+  });
+  MENU_GRUPOS.forEach(g=>pintarGrupo(g.id));
+}
+function applyMenu(){
+  armarGrupos();
   menuPrefs.orden.forEach(v=>{
     const b = navBtn(v);
     b.classList.toggle("en-barra", menuPrefs.abajo.includes(v));
-    nav.appendChild(b);
+    document.querySelector(`.nav-grupo[data-grupo="${grupoDe(v).id}"] .nav-grupo-items`).appendChild(b);
   });
+  // en el celular, si todo el grupo está en la barra de abajo, el grupo no se muestra en "Más"
+  MENU_GRUPOS.forEach(g=>{
+    const caja = document.querySelector(`.nav-grupo[data-grupo="${g.id}"]`);
+    caja.classList.toggle("todo-en-barra", g.vistas.every(v=>menuPrefs.abajo.includes(v)));
+  });
+  abrirGrupoDe(currentView);
   const bar = el("mobBar");
   bar.querySelectorAll("button[data-go]").forEach(b=>b.remove());
   const enBarra = menuPrefs.orden.filter(v=>menuPrefs.abajo.includes(v));
@@ -1495,7 +1568,7 @@ el("mobMore").onclick = ()=> setMobMenu(!document.querySelector(".shell").classL
 el("mobClose").onclick = ()=> setMobMenu(false);
 applyMenu();
 // al elegir algo del menú, se cierra
-document.querySelectorAll(".nav button, .sidebar-foot button").forEach(b=>b.addEventListener("click", ()=> setMobMenu(false)));
+document.querySelectorAll(".nav button[data-view], .sidebar-foot button").forEach(b=>b.addEventListener("click", ()=> setMobMenu(false)));
 
 function render(){
   updateTopStats();
