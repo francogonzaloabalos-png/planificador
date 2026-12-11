@@ -775,6 +775,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
       <button data-view="dashboard"><span class="ico" aria-hidden="true">🧭</span><span class="nav-label">Dashboard</span></button>
       <button data-view="stock"><span class="ico" aria-hidden="true">📦</span><span class="nav-label">Stock y remitos</span></button>
       <button data-view="control-remitos"><span class="ico" aria-hidden="true">🧾</span><span class="nav-label">Control de remitos</span></button>
+      <button data-view="materiales-obra"><span class="ico" aria-hidden="true">🏗️</span><span class="nav-label">Materiales por obra</span></button>
       <button data-view="plantilla"><span class="ico" aria-hidden="true">📐</span><span class="nav-label">Plantilla de relevamiento</span></button>
       <button data-view="alertas"><span class="ico" aria-hidden="true">🔔</span><span class="nav-label">Alertas</span><span id="altBadge" class="badge atrasado" style="display:none"></span></button>
       <button data-view="disenos"><span class="ico" aria-hidden="true">🏠</span><span class="nav-label">Diseños 3D</span></button>
@@ -782,7 +783,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
     </nav>
     <div class="sync-status" id="syncStatus"><span class="sync-dot" id="syncDot"></span><span id="syncText">Sincronización no configurada</span></div>
     <!-- Cambiar este número en cada subida -->
-    <div class="app-version-row"><div class="app-version" data-corta="v20">Versión 20 · 11/12/2026</div><button type="button" class="upd-btn" id="updateBtn" title="Buscar una versión nueva" aria-label="Buscar actualización">🔄<span class="upd-txt"> Actualizar</span></button></div>
+    <div class="app-version-row"><div class="app-version" data-corta="v21">Versión 21 · 11/12/2026</div><button type="button" class="upd-btn" id="updateBtn" title="Buscar una versión nueva" aria-label="Buscar actualización">🔄<span class="upd-txt"> Actualizar</span></button></div>
     <div class="sidebar-foot" style="flex-wrap:wrap;">
       <button id="prefBtn" style="width:100%;margin-bottom:6px;">🎨 Personalizar</button>
       <button id="syncBtn" style="width:100%;margin-bottom:6px;">⚙ Sincronización</button>
@@ -808,6 +809,10 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
     <section class="view" id="cr-view" aria-label="Control de remitos" hidden>
       <iframe id="cr-frame" data-src="control-remitos.html?v=facturas-sync-20261130" title="Control de remitos y facturas" allow="clipboard-write"
         style="display:block;width:100%;height:calc(100dvh - 145px);min-height:440px;border:1px solid var(--line);border-radius:8px;"></iframe>
+    </section>
+    <section class="view" id="mo-view" aria-label="Materiales por obra" hidden>
+      <iframe id="mo-frame" data-src="materiales-obra.html?v=21" title="Materiales por obra" allow="clipboard-write"
+        style="display:block;width:100%;height:calc(100dvh - 145px);min-height:440px;border:1px solid var(--line);border-radius:8px;background:#F5F6F8;"></iframe>
     </section>
   </div>
 </div>
@@ -1401,7 +1406,7 @@ document.querySelectorAll(".nav button[data-view]").forEach(btn=>{
     btn.classList.add("active");
     currentView = btn.dataset.view;
     abrirGrupoDe(currentView);
-const titles = {gantt:"Diagrama de Gantt", kanban:"Tablero", table:"Listado de tareas", team:"Equipo", log:"Bitácora semanal", indicators:"Registro de indicadores", dashboard:"Dashboard de indicadores", stock:"Stock y remitos", "control-remitos":"Control de remitos", plantilla:"Plantilla de relevamiento", alertas:"Alertas de integridad", notas:"Notas y pendientes", disenos:"Diseños 3D", links:"Links y accesos"};
+const titles = {gantt:"Diagrama de Gantt", kanban:"Tablero", table:"Listado de tareas", team:"Equipo", log:"Bitácora semanal", indicators:"Registro de indicadores", dashboard:"Dashboard de indicadores", stock:"Stock y remitos", "control-remitos":"Control de remitos", "materiales-obra":"Materiales por obra", plantilla:"Plantilla de relevamiento", alertas:"Alertas de integridad", notas:"Notas y pendientes", disenos:"Diseños 3D", links:"Links y accesos"};
     el("viewTitle").textContent = titles[currentView];
     if(currentView === "notas") npTab = "notas";
     document.querySelector(".shell").classList.remove("menu-open");
@@ -1441,7 +1446,7 @@ function updatePenBadge(){
 
 const MENU_KEY = "planificador_menu_v1";
 const MENU_ORIGINAL = Array.from(document.querySelectorAll(".nav button[data-view]")).map(b=>b.dataset.view);
-const MOB_NOMBRE = {log:"Bitácora", notas:"Notas", "control-remitos":"Remitos", stock:"Stock", plantilla:"Plantilla", indicators:"Indicad.", disenos:"Diseños", dashboard:"Tablero ind."};
+const MOB_NOMBRE = {log:"Bitácora", notas:"Notas", "control-remitos":"Remitos", "materiales-obra":"Materiales", stock:"Stock", plantilla:"Plantilla", indicators:"Indicad.", disenos:"Diseños", dashboard:"Tablero ind."};
 function navBtn(v){ return document.querySelector(`.nav button[data-view="${v}"]`); }
 function limpiarMenu(c){
   c = c || {};
@@ -1481,7 +1486,7 @@ const MENU_GRUPOS = [
   {id:"midia", titulo:"Mi día", fijo:true, vistas:["log","notas"]},
   {id:"sueltos", vistas:["links"]},
   {id:"proyecto", titulo:"Proyecto", vistas:["gantt","kanban","table","team"]},
-  {id:"deposito", titulo:"Depósito", vistas:["stock","control-remitos","plantilla","alertas"]},
+  {id:"deposito", titulo:"Depósito", vistas:["stock","control-remitos","materiales-obra","plantilla","alertas"]},
   {id:"otros", titulo:"Otros", vistas:["indicators","dashboard","disenos"]}
 ];
 const GRUPOS_KEY = "planificador_grupos_abiertos";
@@ -1573,10 +1578,12 @@ document.querySelectorAll(".nav button[data-view], .sidebar-foot button").forEac
 function render(){
   updateTopStats();
   const showControlRemitos = currentView === "control-remitos";
+  const showMateriales = currentView === "materiales-obra";
   el("cr-view").hidden = !showControlRemitos;
-  viewEl.hidden = showControlRemitos;
-  if(showControlRemitos){
-    const frame = el("cr-frame");
+  el("mo-view").hidden = !showMateriales;
+  viewEl.hidden = showControlRemitos || showMateriales;
+  if(showControlRemitos || showMateriales){
+    const frame = el(showControlRemitos ? "cr-frame" : "mo-frame");
     if(!frame.hasAttribute("src")) frame.src = frame.dataset.src;
     return;
   }

@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Materiales por obra</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F5F6F8; --surface:#fff; --ink:#1C2333; --ink-soft:#5B6478; --line:#E1E4EA; --line-soft:#EEF0F3;
+  --accent:#2F6F5E; --accent-soft:#DCEAE5; --amber:#C98A2C; --amber-soft:#F5E8D3; --red:#C1443C; --red-soft:#F6DEDC;
+  --grey:#8A93A6; --grey-soft:#E7E9ED; --blue:#2E5E8C; --blue-soft:#DDE8F3; --radius:6px;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:'IBM Plex Sans',sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
+button,input,select{font-family:inherit;font-size:13px}
+button{cursor:pointer}
+.wrap{padding:14px 16px 40px;max-width:1200px}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.top h2{margin:0;font-size:18px}
+.top .sub{color:var(--ink-soft);font-size:12.5px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:var(--radius);padding:7px 12px;min-height:34px}
+.btn:hover{border-color:var(--grey)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.sm{padding:4px 9px;min-height:28px;font-size:12px}
+.btn.ok{background:var(--accent-soft);border-color:#B9D6CC;color:var(--accent);font-weight:600}
+.sync{font-size:12px;color:var(--ink-soft);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--grey)}
+.dot.on{background:var(--accent)} .dot.off{background:var(--red)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.card .k{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);font-weight:600}
+.card .v{font-size:22px;font-weight:700;margin-top:2px}
+.card.warn .v{color:var(--amber)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.filters label{display:flex;flex-direction:column;font-size:11.5px;color:var(--ink-soft);gap:3px}
+.filters input,.filters select{border:1px solid var(--line);border-radius:var(--radius);padding:6px 8px;min-height:32px;background:#fff}
+.filters .chk{flex-direction:row;align-items:center;gap:6px;font-size:12.5px;color:var(--ink);min-height:32px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px;flex-wrap:wrap}
+.tabs button{border:none;background:none;padding:8px 12px;border-bottom:2px solid transparent;color:var(--ink-soft);font-weight:500}
+.tabs button.act{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.cnt{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--grey-soft);font-size:11px;margin-left:4px;text-align:center}
+.cnt.warn{background:var(--amber-soft);color:#8A5A12}
+.obra{background:var(--surface);border:1px solid var(--line);border-radius:8px;margin-bottom:14px;overflow:hidden}
+.obra-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:baseline;padding:10px 14px;border-bottom:1px solid var(--line);background:#FAFBFC}
+.obra-h h3{margin:0;font-size:15px}
+.obra-h .meta{font-size:12px;color:var(--ink-soft)}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+table.inf{table-layout:fixed;min-width:620px}
+table.inf td{overflow-wrap:anywhere}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--ink-soft);text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-weight:600}
+td{padding:7px 10px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+td.n,th.n{text-align:right;font-family:'IBM Plex Mono',monospace;white-space:nowrap}
+td.used{font-weight:700}
+tr.mat{cursor:pointer} tr.mat:hover td{background:#FAFBFC}
+tr.det td{background:#FBFBFC;font-size:12.5px;color:var(--ink-soft)}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.tag.consumido{background:var(--blue-soft);color:var(--blue)}
+.tag.parte{background:var(--accent-soft);color:var(--accent)}
+.tag.devuelto{background:var(--grey-soft);color:var(--ink-soft)}
+.tag.pend{background:var(--amber-soft);color:#8A5A12}
+.tag.mal{background:var(--red-soft);color:var(--red)}
+.warn-ico{color:var(--amber);font-weight:700;margin-left:4px}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:8px;padding:28px;text-align:center;color:var(--ink-soft)}
+.empty b{color:var(--ink)}
+.rem{background:var(--surface);border:1px solid var(--line);border-radius:8px;margin-bottom:12px}
+.rem-h{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
+.rem-h .t{font-weight:600}
+.rem-h .meta{font-size:12px;color:var(--ink-soft)}
+.rem-body{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.rem-body.with-photo{grid-template-columns:minmax(220px,38%) minmax(0,1fr)}
+.photo{border-right:1px solid var(--line);padding:10px;background:#F0F1F4;text-align:center}
+.photo img{max-width:100%;cursor:zoom-in;border-radius:4px}
+.photo .msg{font-size:12px;color:var(--ink-soft);padding:20px 0}
+.vt input,.vt select{border:1px solid var(--line);border-radius:5px;padding:4px 6px;min-height:30px;width:100%;background:#fff}
+.vt input.num{width:78px;text-align:right}
+.vt select{width:70px}
+.vt td{padding:5px 8px}
+.vt .orig{font-size:11.5px;color:var(--ink-soft);margin-top:2px}
+.obra-in{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-soft)}
+.obra-in input{border:1px solid var(--line);border-radius:5px;padding:4px 8px;min-height:30px;width:220px}
+dialog{border:none;border-radius:10px;padding:0;max-width:96vw;max-height:94vh;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(20,25,35,.6)}
+.dlg-h{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);gap:10px}
+.dlg-b{overflow:auto;max-height:calc(94vh - 50px);background:#2b2f36;text-align:center}
+.dlg-b img{max-width:100%;display:block;margin:0 auto}
+.dlg-b img.zoom{max-width:none}
+.note{font-size:12px;color:var(--ink-soft);margin:-4px 0 12px}
+.print-head{display:none}
+@media (max-width:700px){
+  .wrap{padding:10px 8px 40px}
+  .rem-body.with-photo{grid-template-columns:1fr}
+  .photo{border-right:none;border-bottom:1px solid var(--line)}
+  .obra-in input{width:100%}
+  .filters label{flex:1 1 130px}
+  .vt thead{display:none}
+  .vt tr{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:6px 8px;padding:10px;border-bottom:1px solid var(--line)}
+  .vt td{padding:0;border:none}
+  .vt td:first-child{grid-column:1/-1}
+  .vt td[data-lbl]::before{content:attr(data-lbl);display:block;font-size:11px;color:var(--ink-soft);text-align:left;font-family:'IBM Plex Sans',sans-serif}
+  .vt input.num,.vt select{width:100%}
+  .vt td:last-child{align-self:end}
+}
+@media print{
+  body{background:#fff;font-size:11.5px}
+  .noprint,.filters,.tabs,.cards,.acts,.top{display:none!important}
+  .print-head{display:block;margin-bottom:10px}
+  .print-head h1{font-size:17px;margin:0 0 2px}
+  .print-head div{font-size:11.5px;color:#444}
+  .obra{break-inside:avoid;border-color:#bbb}
+  tr.det{display:none}
+  .wrap{padding:0;max-width:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h2>Materiales por obra</h2>
+      <div class="sub">Lo que salió del depósito, lo que volvió y lo que se usó en cada obra, según los remitos transcriptos.</div>
+    </div>
+    <div class="acts">
+      <span class="sync" id="sync"><span class="dot" id="dot"></span><span id="syncTxt">Conectando…</span></span>
+      <button class="btn" id="goUpload" title="Las fotos se suben y se transcriben en Control de remitos">📷 Subir remitos</button>
+      <button class="btn" id="csvBtn">📊 Excel</button>
+      <button class="btn pri" id="printBtn">🖨️ Informe</button>
+    </div>
+  </div>
+
+  <div class="print-head" id="printHead"></div>
+  <div class="cards" id="cards"></div>
+
+  <div class="filters">
+    <label>Obra<select id="fObra"><option value="">Todas las obras</option></select></label>
+    <label>Desde<input type="date" id="fDesde"></label>
+    <label>Hasta<input type="date" id="fHasta"></label>
+    <label>Buscar material<input type="search" id="fBuscar" placeholder="ej. cable"></label>
+    <label class="chk"><input type="checkbox" id="fSoloVerif"> Solo lo verificado</label>
+    <button class="btn sm" id="fLimpiar">Limpiar filtros</button>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button data-tab="informe" class="act">Informe por obra</button>
+    <button data-tab="verificar">Verificar remitos<span class="cnt" id="cVer"></span></button>
+    <button data-tab="herramientas">Herramientas sin devolver<span class="cnt" id="cHer"></span></button>
+  </div>
+
+  <div id="main"></div>
+</div>
+
+<dialog id="fotoDlg">
+  <div class="dlg-h"><b id="fotoTit">Foto del remito</b><span><button class="btn sm" id="fotoZoom">🔍 Tamaño real</button> <button class="btn sm" id="fotoCerrar">Cerrar</button></span></div>
+  <div class="dlg-b"><img id="fotoImg" alt="Foto del remito"></div>
+</dialog>
+
+<script type="module">
+import { receiveReceipt, datesFor, normalize, text } from './control-remitos-core.js?v=facturas-20261130';
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DEMO = new URLSearchParams(location.search).has('demo');
+const DAY = 86400000;
+
+/* ---------- estado ---------- */
+const st = {
+  receipts: new Map(),   // id -> recibo (formato de Control de remitos)
+  ajustes: {},           // idRemito -> idLinea -> {material, unidad, salio, volvio, obra, ok}
+  fotos: new Map(),      // idRemito -> dataURL | 'error' | 'cargando'
+  conn: null, room: null, online: false, ready: false, error: '',
+  tab: 'informe', abiertos: new Set(), pendienteRender: false
+};
+
+/* ---------- conexión (la misma sala que usa Control de remitos) ---------- */
+function parentConnection() {
+  try {
+    if (parent === window) return null;
+    const saved = JSON.parse(parent.localStorage.getItem('planificador_sync_v1') || parent.sessionStorage.getItem('planificador_sync_v1'));
+    if (!saved?.config?.databaseURL || !saved.room) return null;
+    const url = saved.config.databaseURL.replace(/\/+$/, '');
+    const sdk = parent.firebase;
+    const app = [...(sdk?.apps || [])].reverse().find(a => a.name.startsWith('planificador-')
+      && a.options.databaseURL?.replace(/\/+$/, '') === url && a.options.projectId === saved.config.projectId);
+    if (!app) return null;
+    return { sdk, app, room: saved.room, key: url + '|' + saved.room };
+  } catch { return null; }
+}
+
+function connect() {
+  const c = parentConnection();
+  if (!c) { if (!st.conn) syncText(); return; }
+  if (st.conn?.key === c.key && st.conn.app === c.app) return;
+  disconnect();
+  st.conn = c;
+  const db = c.sdk.database(c.app);
+  const room = st.room = db.ref('controlRemitos').child(c.room);
+  st.refs = { remitos: room.child('remitos'), ajustes: room.child('obras_materiales').child('ajustes'), info: db.ref('.info/connected') };
+  st.refs.remitos.on('value', snap => {
+    st.receipts = readReceipts(snap.val() || {});
+    st.ready = true; st.error = ''; scheduleRender();
+  }, () => { st.error = 'No se pudieron leer los remitos de la sala.'; scheduleRender(); });
+  st.refs.ajustes.on('value', snap => { st.ajustes = snap.val() || {}; scheduleRender(); },
+    () => { st.error = 'No se pudieron leer las correcciones.'; scheduleRender(); });
+  st.refs.info.on('value', snap => { st.online = snap.val() === true; syncText(); });
+}
+function disconnect() {
+  if (!st.refs) return;
+  try { st.refs.remitos.off(); st.refs.ajustes.off(); st.refs.info.off(); } catch {}
+  st.refs = null; st.conn = null; st.room = null;
+}
+function readReceipts(values) {
+  const out = new Map();
+  for (const [id, v] of Object.entries(values)) {
+    const r = receiveReceipt(id, v);
+    if (r && r.lines.length) out.set(id, r);
+  }
+  return out;
+}
+function syncText() {
+  const dot = $('dot'), t = $('syncTxt');
+  if (DEMO) { dot.className = 'dot on'; t.textContent = 'Datos de ejemplo'; return; }
+  if (!st.conn) { dot.className = 'dot off'; t.textContent = 'Sin sincronización'; return; }
+  dot.className = 'dot ' + (st.online ? 'on' : 'off');
+  t.textContent = st.online ? 'Guardado en la nube' : 'Sin conexión: los cambios se suben al volver';
+}
+
+async function guardar(rid, lkey, campos) {
+  const actual = { ...(st.ajustes[rid]?.[lkey] || {}) };
+  for (const [k, v] of Object.entries(campos)) { if (v === null || v === '' || v === undefined) delete actual[k]; else actual[k] = v; }
+  st.ajustes[rid] = { ...(st.ajustes[rid] || {}), [lkey]: Object.keys(actual).length ? actual : undefined };
+  if (DEMO || !st.refs) { scheduleRender(); return; }
+  const upd = {};
+  for (const [k, v] of Object.entries(campos)) upd[`${rid}/${lkey}/${k}`] = (v === '' || v === undefined) ? null : v;
+  try { await st.refs.ajustes.update(upd); } catch { alert('No se pudo guardar. Revisá la conexión e intentá de nuevo.'); }
+}
+
+/* ---------- lectura de cantidades ---------- */
+function num(v) {
+  let s = text(v).replace(/\s+/g, ' ');
+  if (!s) return null;
+  if (/^\d{1,3}(\.\d{3})+(\D|$)/.test(s)) s = s.replace(/\./g, '');
+  const m = s.match(/-?\d+(?:[.,]\d+)?/);
+  if (!m) return null;
+  const n = Number(m[0].replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+}
+function unidadDe(cant, desc) {
+  const c = normalize(cant), d = normalize(desc);
+  const test = s => /\b(MTS?|METROS?|ML|MT|M)\b/.test(s) ? 'm' : /\b(KG|KGS|KILOS?)\b/.test(s) ? 'kg' : /\b(LTS?|LITROS?|L)\b/.test(s) ? 'l'
+    : /\bROLLOS?\b/.test(s) ? 'rollo' : /\bCAJAS?\b/.test(s) ? 'caja' : /\bBOLSAS?\b/.test(s) ? 'bolsa' : '';
+  return test(c) || (/\d\s*(MTS|METROS|MT)\b/.test(d) ? 'm' : '') || 'u';
+}
+const fmt = n => n == null ? '–' : Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+const diaTxt = d => d == null ? '' : new Date(d * DAY).toLocaleDateString('es-AR', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: '2-digit' });
+function limpiarObra(o) {
+  const s = text(o).replace(/\[ilegible\]/gi, '').trim();
+  return !s || /^(SIN DATO|S N|-)$/.test(normalize(s)) ? '' : s;
+}
+
+/* ---------- filas: una por línea de remito ---------- */
+function filas() {
+  const out = [];
+  for (const r of st.receipts.values()) {
+    const fechas = datesFor(r);
+    const cab = st.ajustes[r.id]?._remito || {};
+    r.lines.forEach((ln, i) => {
+      const a = st.ajustes[r.id]?.[ln.key] || {};
+      const f = fechas[i] || {};
+      const leidoSalio = num(ln.cantidad);
+      const salio = a.salio ?? leidoSalio ?? 1;
+      const marca = ln.devolucion_marcada || f.returnDay != null || (!!text(ln.fecha_devolucion) && !/^(SIN DATO|S N|-)$/.test(normalize(ln.fecha_devolucion)));
+      const leidoVolvio = num(ln.cantidad_devuelta) ?? (marca ? salio : 0);
+      const volvio = a.volvio ?? leidoVolvio;
+      const material = text(a.material) || text(ln.descripcion) || '(sin descripción)';
+      const obra = text(a.obra) || text(cab.obra) || limpiarObra(r.obra_o_vehiculo) || 'Sin obra';
+      const herramienta = (a.tipo || ln.rubro) === 'herramientas_equipos';
+      const dudas = [];
+      if (a.salio == null && leidoSalio == null) dudas.push('No se leyó la cantidad (se tomó 1)');
+      if (volvio > salio) dudas.push('Volvió más de lo que salió');
+      if (obra === 'Sin obra') dudas.push('Falta la obra');
+      if (/baja/i.test(ln.confianza)) dudas.push('Lectura con poca confianza');
+      out.push({
+        rid: r.id, lkey: ln.key, remito: text(r.numero_remito) || 's/n', persona: text(r.persona), foto: r.photo === true,
+        dia: f.delivery?.day ?? null, fechaTxt: f.label || '', devTxt: marca ? (f.returnLabel || 'sí') : '',
+        material, matKey: normalize(material), unidad: a.unidad || unidadDe(ln.cantidad, ln.descripcion),
+        salio, volvio, usado: Math.max(0, salio - volvio), herramienta,
+        obra, obraKey: normalize(obra), verificado: a.ok === false ? false : (!!a.ok || !!ln.verificado),
+        original: { material: text(ln.descripcion), cantidad: text(ln.cantidad), devuelta: text(ln.cantidad_devuelta), nota: text(ln.nota_manuscrita) },
+        dudas
+      });
+    });
+  }
+  return out;
+}
+
+function filtrar(rows, { sinObra = false } = {}) {
+  const obra = $('fObra').value, q = normalize($('fBuscar').value);
+  const desde = $('fDesde').value ? Date.parse($('fDesde').value) / DAY : null;
+  const hasta = $('fHasta').value ? Date.parse($('fHasta').value) / DAY : null;
+  const soloV = $('fSoloVerif').checked;
+  return rows.filter(f => (sinObra || !obra || f.obraKey === obra)
+    && (!q || f.matKey.includes(q))
+    && (desde == null || (f.dia != null && f.dia >= desde))
+    && (hasta == null || (f.dia != null && f.dia <= hasta))
+    && (!soloV || f.verificado));
+}
+
+/* ---------- render ---------- */
+function scheduleRender() {
+  const a = document.activeElement;
+  if (a && a.closest && a.closest('#main') && /INPUT|SELECT/.test(a.tagName)) { st.pendienteRender = true; return; }
+  render();
+}
+document.addEventListener('focusout', () => setTimeout(() => {
+  if (st.pendienteRender && !(document.activeElement?.closest?.('#main') && /INPUT|SELECT/.test(document.activeElement.tagName))) { st.pendienteRender = false; render(); }
+}, 0));
+
+function render() {
+  syncText();
+  const todas = filas();
+  pintarObras(todas);
+  const rows = filtrar(todas);
+  const sinVer = rows.filter(f => !f.verificado);
+  const herr = rows.filter(f => f.herramienta && f.volvio < f.salio);
+  const remitos = new Set(rows.map(f => f.rid));
+  $('cVer').textContent = sinVer.length; $('cVer').className = 'cnt' + (sinVer.length ? ' warn' : '');
+  $('cHer').textContent = herr.length; $('cHer').className = 'cnt' + (herr.length ? ' warn' : '');
+  const obras = new Set(rows.filter(f => !f.herramienta).map(f => f.obraKey));
+  $('cards').innerHTML = [
+    ['Obras', obras.size], ['Remitos', remitos.size],
+    ['Líneas verificadas', `${rows.length - sinVer.length} de ${rows.length}`, sinVer.length > 0],
+    ['Herramientas sin devolver', herr.length, herr.length > 0]
+  ].map(([k, v, w]) => `<div class="card${w ? ' warn' : ''}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('act', b.dataset.tab === st.tab));
+
+  if (!DEMO && !st.conn) {
+    $('main').innerHTML = `<div class="empty"><b>Falta conectar la sincronización.</b><br>Los remitos se leen de la nube del planificador. Configurala en <b>⚙ Sincronización</b> (menú de la izquierda) y volvé a esta pestaña.</div>`;
+    return;
+  }
+  if (st.error) { $('main').innerHTML = `<div class="empty"><b>${esc(st.error)}</b></div>`; return; }
+  if (!DEMO && !st.ready) { $('main').innerHTML = `<div class="empty">Leyendo los remitos…</div>`; return; }
+  if (!todas.length) {
+    $('main').innerHTML = `<div class="empty"><b>Todavía no hay remitos transcriptos.</b><br>Subí las fotos en <b>Control de remitos</b> y tocá “Transcribir”. Aparecen acá solos.<br><br><button class="btn pri" data-go-upload>📷 Ir a subir remitos</button></div>`;
+    return;
+  }
+  if (st.tab === 'informe') renderInforme(rows);
+  else if (st.tab === 'verificar') renderVerificar(sinVer);
+  else renderHerramientas(herr);
+}
+
+function pintarObras(todas) {
+  const sel = $('fObra'), actual = sel.value;
+  const obras = new Map();
+  for (const f of todas) if (!obras.has(f.obraKey)) obras.set(f.obraKey, f.obra);
+  const lista = [...obras].sort((a, b) => a[1].localeCompare(b[1], 'es'));
+  const html = '<option value="">Todas las obras</option>' + lista.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('');
+  if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; sel.value = obras.has(actual) ? actual : ''; }
+}
+
+function estadoTag(m) {
+  if (m.volvio > m.salio) return '<span class="tag mal">Revisar: volvió de más</span>';
+  if (m.volvio === 0) return '<span class="tag consumido">Consumido todo</span>';
+  if (m.volvio >= m.salio) return '<span class="tag devuelto">Devuelto todo</span>';
+  return `<span class="tag parte">Usó ${Math.round(m.usado / m.salio * 100)}%</span>`;
+}
+
+function agrupar(rows) {
+  const obras = new Map();
+  for (const f of rows) {
+    if (f.herramienta) continue;
+    if (!obras.has(f.obraKey)) obras.set(f.obraKey, { nombre: f.obra, mats: new Map(), lineas: 0, sinVer: 0, remitos: new Set() });
+    const o = obras.get(f.obraKey);
+    o.lineas++; if (!f.verificado) o.sinVer++; o.remitos.add(f.rid);
+    const k = f.matKey + '|' + f.unidad;
+    if (!o.mats.has(k)) o.mats.set(k, { k, nombre: f.material, unidad: f.unidad, salio: 0, volvio: 0, usado: 0, filas: [] });
+    const m = o.mats.get(k);
+    m.salio += f.salio; m.volvio += f.volvio; m.usado += f.usado; m.filas.push(f);
+  }
+  return [...obras.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+}
+
+function renderInforme(rows) {
+  const obras = agrupar(rows);
+  if (!obras.length) { $('main').innerHTML = `<div class="empty">No hay materiales con estos filtros.</div>`; return; }
+  $('main').innerHTML = `<p class="note noprint">Usado = salió − volvió. Si en el remito no figura devolución, se toma como consumido todo en la obra. Tocá un material para ver de qué remitos sale.</p>` +
+    obras.map(o => {
+      const mats = [...o.mats.values()].sort((a, b) => b.usado - a.usado || a.nombre.localeCompare(b.nombre, 'es'));
+      return `<section class="obra">
+        <div class="obra-h"><h3>🏗️ ${esc(o.nombre)}</h3><span class="meta">${mats.length} materiales · ${o.remitos.size} remitos${o.sinVer ? ` · <span style="color:var(--amber)">${o.sinVer} líneas sin verificar</span>` : ' · todo verificado ✓'}</span></div>
+        <div class="tbl-wrap"><table class="inf"><colgroup><col><col style="width:80px"><col style="width:95px"><col style="width:95px"><col style="width:95px"><col style="width:170px"></colgroup>
+          <thead><tr><th>Material</th><th>Unidad</th><th class="n">Salió</th><th class="n">Volvió</th><th class="n">Usado</th><th>Estado</th></tr></thead>
+          <tbody>${mats.map(m => {
+            const key = o.nombre + '§' + m.k, abierto = st.abiertos.has(key);
+            const duda = m.filas.some(f => f.dudas.length || !f.verificado);
+            return `<tr class="mat" data-abrir="${esc(key)}"><td>${abierto ? '▾' : '▸'} ${esc(m.nombre)}${duda ? '<span class="warn-ico" title="Tiene líneas sin verificar o con dudas">!</span>' : ''}</td>
+              <td>${esc(m.unidad)}</td><td class="n">${fmt(m.salio)}</td><td class="n">${fmt(m.volvio)}</td><td class="n used">${fmt(m.usado)}</td><td>${estadoTag(m)}</td></tr>` +
+              (abierto ? m.filas.map(f => `<tr class="det"><td colspan="2">Remito ${esc(f.remito)} · ${esc(f.fechaTxt || 'sin fecha')}${f.devTxt ? ` · devolución: ${esc(f.devTxt)}` : ''}${f.verificado ? ' · ✓ verificado' : ' · sin verificar'}</td>
+                <td class="n">${fmt(f.salio)}</td><td class="n">${fmt(f.volvio)}</td><td class="n">${fmt(f.usado)}</td>
+                <td>${f.foto ? `<button class="btn sm" data-foto="${esc(f.rid)}">Ver foto</button> ` : ''}<button class="btn sm" data-ir-verificar="${esc(f.rid)}">Corregir</button></td></tr>`).join('') : '');
+          }).join('')}</tbody>
+        </table></div></section>`;
+    }).join('');
+}
+
+function renderVerificar(sinVer) {
+  if (!sinVer.length) { $('main').innerHTML = `<div class="empty"><b>Todo verificado ✓</b><br>No quedan líneas por revisar con estos filtros.</div>`; return; }
+  const porRemito = new Map();
+  for (const f of sinVer) { if (!porRemito.has(f.rid)) porRemito.set(f.rid, []); porRemito.get(f.rid).push(f); }
+  $('main').innerHTML = `<p class="note">Compará con la foto, corregí lo que esté mal y tocá ✓. “Volvió” es lo que se devolvió al depósito; si está vacío o en 0, se toma como consumido.</p>` +
+    [...porRemito].map(([rid, fs]) => {
+      const f0 = fs[0];
+      const foto = st.fotos.get(rid);
+      const fotoHtml = !f0.foto ? '' : `<div class="photo">${
+        foto && foto !== 'error' && foto !== 'cargando' ? `<img src="${foto}" data-ampliar="${esc(rid)}" alt="Foto del remito ${esc(f0.remito)}">`
+        : foto === 'cargando' ? '<div class="msg">Cargando foto…</div>'
+        : foto === 'error' ? '<div class="msg">No se pudo cargar la foto.</div>'
+        : `<div class="msg"><button class="btn sm" data-cargar-foto="${esc(rid)}">Mostrar foto</button></div>`}</div>`;
+      return `<article class="rem" id="rem-${esc(rid)}">
+        <div class="rem-h"><div><span class="t">Remito ${esc(f0.remito)}</span> <span class="meta">${esc(f0.fechaTxt || 'sin fecha')}${f0.persona ? ' · ' + esc(f0.persona) : ''}</span></div>
+          <label class="obra-in">Obra <input data-obra-remito="${esc(rid)}" value="${esc(f0.obra === 'Sin obra' ? '' : f0.obra)}" placeholder="Escribí la obra"></label>
+          <button class="btn sm ok" data-ok-remito="${esc(rid)}">✓ Verificar todo el remito</button></div>
+        <div class="rem-body${f0.foto ? ' with-photo' : ''}">${fotoHtml}
+          <div class="tbl-wrap"><table class="vt"><thead><tr><th>Material</th><th class="n">Salió</th><th class="n">Volvió</th><th>Unidad</th><th></th></tr></thead><tbody>
+          ${fs.map(f => `<tr data-r="${esc(f.rid)}" data-l="${esc(f.lkey)}">
+            <td><input data-campo="material" value="${esc(f.material)}">
+              <div class="orig">Leído: ${esc(f.original.cantidad || '–')} · ${esc(f.original.material || '–')}${f.original.devuelta ? ' · devuelto: ' + esc(f.original.devuelta) : ''}${f.devTxt ? ' · marca de devolución ' + esc(f.devTxt) : ''}${f.original.nota ? ' · nota: ' + esc(f.original.nota) : ''}${f.dudas.length ? `<br><span style="color:var(--amber)">⚠ ${esc(f.dudas.join(' · '))}</span>` : ''}</div></td>
+            <td class="n" data-lbl="Salió"><input class="num" data-campo="salio" inputmode="decimal" value="${f.salio}"></td>
+            <td class="n" data-lbl="Volvió"><input class="num" data-campo="volvio" inputmode="decimal" value="${f.volvio}"></td>
+            <td data-lbl="Unidad"><select data-campo="unidad">${['m','u','kg','l','rollo','caja','bolsa'].map(u => `<option${u === f.unidad ? ' selected' : ''}>${u}</option>`).join('')}</select></td>
+            <td><button class="btn sm ok" data-ok>✓</button></td></tr>`).join('')}
+          </tbody></table></div></div></article>`;
+    }).join('');
+  for (const rid of porRemito.keys()) if (!st.fotos.has(rid) && st.receipts.get(rid)?.photo === true && porRemito.size <= 6) cargarFoto(rid);
+}
+
+function renderHerramientas(herr) {
+  if (!herr.length) { $('main').innerHTML = `<div class="empty"><b>No hay herramientas pendientes de devolución</b> con estos filtros.</div>`; return; }
+  const hoy = Math.floor(Date.now() / DAY);
+  const lista = [...herr].sort((a, b) => (a.dia ?? 1e9) - (b.dia ?? 1e9));
+  $('main').innerHTML = `<p class="note">Las herramientas y equipos no se cuentan como consumidos: si no volvieron, quedan acá hasta que se devuelvan.</p>
+    <div class="obra"><div class="tbl-wrap"><table><thead><tr><th>Herramienta</th><th>Obra</th><th class="n">Sin devolver</th><th>Salió</th><th class="n">Días</th><th>Remito</th><th>Persona</th><th></th></tr></thead><tbody>
+    ${lista.map(f => `<tr><td>${esc(f.material)}</td><td>${esc(f.obra)}</td><td class="n used">${fmt(f.salio - f.volvio)}</td><td>${esc(f.fechaTxt || '–')}</td>
+      <td class="n">${f.dia != null ? hoy - f.dia : '–'}</td><td>${esc(f.remito)}</td><td>${esc(f.persona || '–')}</td>
+      <td>${f.foto ? `<button class="btn sm" data-foto="${esc(f.rid)}">Foto</button> ` : ''}<button class="btn sm" data-ir-verificar="${esc(f.rid)}">Corregir</button></td></tr>`).join('')}
+    </tbody></table></div></div>`;
+}
+
+/* ---------- fotos ---------- */
+async function cargarFoto(rid) {
+  if (DEMO) { st.fotos.set(rid, demoFoto(rid)); scheduleRender(); return st.fotos.get(rid); }
+  if (!st.room) return null;
+  st.fotos.set(rid, 'cargando'); scheduleRender();
+  try {
+    const v = (await st.room.child('imagenes').child(rid).once('value')).val();
+    if (typeof v !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(v)) throw new Error();
+    st.fotos.set(rid, 'data:image/jpeg;base64,' + v);
+  } catch { st.fotos.set(rid, 'error'); }
+  scheduleRender();
+  return st.fotos.get(rid);
+}
+async function verFoto(rid) {
+  let src = st.fotos.get(rid);
+  if (!src || src === 'error') src = await cargarFoto(rid);
+  if (!src || src === 'error' || src === 'cargando') { alert('No se pudo cargar la foto de este remito.'); return; }
+  const r = st.receipts.get(rid);
+  $('fotoTit').textContent = 'Remito ' + (text(r?.numero_remito) || 's/n');
+  $('fotoImg').src = src; $('fotoImg').classList.remove('zoom');
+  $('fotoDlg').showModal();
+}
+$('fotoCerrar').onclick = () => $('fotoDlg').close();
+$('fotoZoom').onclick = () => $('fotoImg').classList.toggle('zoom');
+
+/* ---------- eventos ---------- */
+$('tabs').onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) { st.tab = b.dataset.tab; render(); } };
+for (const id of ['fObra','fDesde','fHasta','fSoloVerif']) $(id).addEventListener('change', render);
+$('fBuscar').addEventListener('input', render);
+$('fLimpiar').onclick = () => { $('fObra').value = ''; $('fDesde').value = ''; $('fHasta').value = ''; $('fBuscar').value = ''; $('fSoloVerif').checked = false; render(); };
+function irASubir() {
+  try { parent.document.querySelector('.nav button[data-view="control-remitos"]').click(); }
+  catch { alert('Abrí “Control de remitos” en el menú para subir y transcribir las fotos.'); }
+}
+$('goUpload').onclick = irASubir;
+
+$('main').addEventListener('click', e => {
+  const t = e.target;
+  if (t.closest('[data-go-upload]')) return irASubir();
+  const foto = t.closest('[data-foto]'); if (foto) return verFoto(foto.dataset.foto);
+  const amp = t.closest('[data-ampliar]'); if (amp) return verFoto(amp.dataset.ampliar);
+  const cf = t.closest('[data-cargar-foto]'); if (cf) return cargarFoto(cf.dataset.cargarFoto);
+  const iv = t.closest('[data-ir-verificar]');
+  if (iv) {
+    const rid = iv.dataset.irVerificar;
+    for (const ln of st.receipts.get(rid)?.lines || []) guardar(rid, ln.key, { ok: false });
+    st.tab = 'verificar'; render();
+    setTimeout(() => document.getElementById('rem-' + rid)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    return;
+  }
+  const ab = t.closest('[data-abrir]');
+  if (ab) { const k = ab.dataset.abrir; st.abiertos.has(k) ? st.abiertos.delete(k) : st.abiertos.add(k); render(); return; }
+  if (t.closest('[data-ok]')) {
+    const tr = t.closest('tr');
+    guardar(tr.dataset.r, tr.dataset.l, { ...leerFila(tr), ok: { fecha: Date.now() } });
+    return;
+  }
+  const okr = t.closest('[data-ok-remito]');
+  if (okr) {
+    const rid = okr.dataset.okRemito;
+    document.querySelectorAll(`#rem-${CSS.escape(rid)} tr[data-l]`).forEach(tr => guardar(rid, tr.dataset.l, { ...leerFila(tr), ok: { fecha: Date.now() } }));
+  }
+});
+function leerFila(tr) {
+  const v = c => tr.querySelector(`[data-campo="${c}"]`).value;
+  const n = s => { const x = num(s); return x == null ? null : x; };
+  return { material: v('material').trim(), salio: n(v('salio')), volvio: n(v('volvio')) ?? 0, unidad: v('unidad') };
+}
+$('main').addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.obraRemito !== undefined) {
+    const rid = t.dataset.obraRemito;
+    guardar(rid, '_remito', { obra: t.value.trim() });
+    return;
+  }
+  const tr = t.closest('tr[data-l]');
+  if (tr && t.dataset.campo) {
+    const val = t.dataset.campo === 'salio' || t.dataset.campo === 'volvio' ? num(t.value) : t.value.trim();
+    guardar(tr.dataset.r, tr.dataset.l, { [t.dataset.campo]: val });
+  }
+});
+
+/* ---------- informe impreso y Excel ---------- */
+function encabezado() {
+  const obraSel = $('fObra');
+  const obra = obraSel.value ? obraSel.options[obraSel.selectedIndex].text : 'Todas las obras';
+  const per = ($('fDesde').value || $('fHasta').value)
+    ? `del ${$('fDesde').value ? new Date($('fDesde').value + 'T12:00').toLocaleDateString('es-AR') : 'inicio'} al ${$('fHasta').value ? new Date($('fHasta').value + 'T12:00').toLocaleDateString('es-AR') : 'hoy'}`
+    : 'todo el período';
+  return { obra, per };
+}
+$('printBtn').onclick = () => {
+  const { obra, per } = encabezado();
+  $('printHead').innerHTML = `<h1>Informe de materiales usados en obra</h1><div>${esc(obra)} · ${esc(per)} · generado el ${new Date().toLocaleDateString('es-AR')}</div><div>Usado = salió del depósito − volvió. Sin devolución registrada se considera consumido.</div>`;
+  st.tab = 'informe'; st.abiertos.clear(); render();
+  setTimeout(() => window.print(), 50);
+};
+$('csvBtn').onclick = () => {
+  const rows = filtrar(filas());
+  const lineas = [['Obra','Material','Unidad','Salió','Volvió','Usado','Estado'].join(';')];
+  for (const o of agrupar(rows)) for (const m of o.mats.values()) {
+    const est = m.volvio > m.salio ? 'Revisar' : m.volvio === 0 ? 'Consumido todo' : m.volvio >= m.salio ? 'Devuelto todo' : 'Usado en parte';
+    lineas.push([o.nombre, m.nombre, m.unidad, fmt(m.salio), fmt(m.volvio), fmt(m.usado), est].map(c => `"${String(c).replace(/"/g, '""')}"`).join(';'));
+  }
+  lineas.push('');
+  lineas.push(['Detalle por remito'].join(';'));
+  lineas.push(['Obra','Remito','Fecha','Material','Unidad','Salió','Volvió','Usado','Herramienta','Verificado'].join(';'));
+  for (const f of rows) lineas.push([f.obra, f.remito, f.fechaTxt, f.material, f.unidad, fmt(f.salio), fmt(f.volvio), fmt(f.usado), f.herramienta ? 'Sí' : 'No', f.verificado ? 'Sí' : 'No']
+    .map(c => `"${String(c).replace(/"/g, '""')}"`).join(';'));
+  const blob = new Blob(['﻿' + lineas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `materiales-por-obra-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+
+/* ---------- datos de ejemplo (?demo) ---------- */
+function demoFoto(rid) {
+  const r = st.receipts.get(rid);
+  const filas = (r?.lines || []).map((l, i) => `<text x="30" y="${150 + i * 34}" font-size="18">${esc(l.fecha_linea)}  ${esc(l.cantidad)}  ${esc(l.descripcion)}${l.devolucion_marcada ? '  ↩ ' + esc(l.fecha_devolucion) + ' ' + esc(l.cantidad_devuelta) : ''}</text>`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="${200 + (r?.lines.length || 0) * 34}"><rect width="100%" height="100%" fill="#fffdf6"/><text x="30" y="50" font-size="24" font-weight="bold">REMITO ${esc(r?.numero_remito)}</text><text x="30" y="85" font-size="17">Obra: ${esc(r?.obra_o_vehiculo)} · ${esc(r?.persona)}</text><line x1="30" y1="110" x2="570" y2="110" stroke="#999"/>${filas}</svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+function cargarDemo() {
+  const L = (fecha_linea, cantidad, descripcion, extra = {}) => ({ fecha_linea, cantidad, descripcion, ...extra });
+  const rem = {
+    r1: { numero_remito: '0001-00412', fecha: '02/11/2026', persona: 'Oficial 1', obra_o_vehiculo: 'Edificio Mitre', photo: true, lines: [
+      L('02/11', '30 MTS', 'CABLE UNIPOLAR 2,5 MM', { devolucion_marcada: true, fecha_devolucion: '20/11', cantidad_devuelta: '3' }),
+      L('02/11', '50 MTS', 'CAÑO CORRUGADO 3/4'),
+      L('02/11', '20', 'CAJA RECTANGULAR 5X10', { devolucion_marcada: true, fecha_devolucion: '20/11', cantidad_devuelta: '5' }),
+      L('02/11', '1', 'AMOLADORA 115 MM', { rubro: 'herramientas_equipos' })] },
+    r2: { numero_remito: '0001-00431', fecha: '16/11/2026', persona: 'Oficial 2', obra_o_vehiculo: 'Edificio Mitre', photo: true, lines: [
+      L('16/11', '100 MTS', 'Cable unipolar 2,5 mm', { devolucion_marcada: true, fecha_devolucion: '30/11', cantidad_devuelta: '12' }),
+      L('16/11', '10', 'TOMACORRIENTE DOBLE'),
+      L('16/11', '1', 'TALADRO PERCUTOR', { rubro: 'herramientas_equipos', devolucion_marcada: true, fecha_devolucion: '25/11' })] },
+    r3: { numero_remito: '0001-00440', fecha: '24/11/2026', persona: 'Ayudante', obra_o_vehiculo: 'Casa Pérez', photo: true, lines: [
+      L('24/11', '2 ROLLOS', 'CINTA AISLADORA'),
+      L('24/11', '', 'TERMICA BIPOLAR 16A', { confianza: 'baja' }),
+      L('24/11', '40 MTS', 'CABLE UNIPOLAR 1,5 MM', { devolucion_marcada: true, fecha_devolucion: '05/12' })] },
+    r4: { numero_remito: '0001-00452', fecha: '03/12/2026', persona: 'Oficial 1', obra_o_vehiculo: '[ilegible]', photo: true, lines: [
+      L('03/12', '6', 'PANEL LED 18W'), L('03/12', '1', 'ESCALERA TIJERA 6 ESC', { rubro: 'herramientas_equipos' })] }
+  };
+  const values = {};
+  for (const [id, r] of Object.entries(rem)) values[id] = { version: 1, ...r, lines: Object.fromEntries(r.lines.map((l, i) => [`l${i}`, { ...l, order: i }])) };
+  st.receipts = readReceipts(values);
+  st.ajustes = { r1: { l0: { ok: { fecha: Date.now() } }, l1: { ok: { fecha: Date.now() } } } };
+  st.ready = true;
+}
+
+/* ---------- arranque ---------- */
+if (DEMO) { cargarDemo(); render(); }
+else {
+  connect(); render();
+  setInterval(() => { const before = st.conn; connect(); if (before !== st.conn) render(); }, 3000);
+}
+</script>
+</body>
+</html>
