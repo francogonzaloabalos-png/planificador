@@ -197,18 +197,19 @@ function connect() {
   st.conn = c;
   const db = c.sdk.database(c.app);
   const room = st.room = db.ref('controlRemitos').child(c.room);
-  st.refs = { remitos: room.child('remitos'), ajustes: room.child('obras_materiales').child('ajustes'), info: db.ref('.info/connected') };
+  // Las correcciones van dentro de cada remito (remitos/<id>/materiales_obra): las reglas de Firebase no dejan escribir en otro lugar.
+  st.refs = { remitos: room.child('remitos'), info: db.ref('.info/connected') };
   st.refs.remitos.on('value', snap => {
-    st.receipts = readReceipts(snap.val() || {});
+    const values = snap.val() || {};
+    st.receipts = readReceipts(values);
+    st.ajustes = Object.fromEntries(Object.entries(values).filter(([, v]) => v?.materiales_obra).map(([id, v]) => [id, v.materiales_obra]));
     st.ready = true; st.error = ''; scheduleRender();
   }, () => { st.error = 'No se pudieron leer los remitos de la sala.'; scheduleRender(); });
-  st.refs.ajustes.on('value', snap => { st.ajustes = snap.val() || {}; scheduleRender(); },
-    () => { st.error = 'No se pudieron leer las correcciones.'; scheduleRender(); });
   st.refs.info.on('value', snap => { st.online = snap.val() === true; syncText(); });
 }
 function disconnect() {
   if (!st.refs) return;
-  try { st.refs.remitos.off(); st.refs.ajustes.off(); st.refs.info.off(); } catch {}
+  try { st.refs.remitos.off(); st.refs.info.off(); } catch {}
   st.refs = null; st.conn = null; st.room = null;
 }
 function readReceipts(values) {
@@ -227,14 +228,21 @@ function syncText() {
   t.textContent = st.online ? 'Guardado en la nube' : 'Sin conexión: los cambios se suben al volver';
 }
 
+let ultimoAviso = 0;
+function avisarNoGuardo() {
+  if (Date.now() - ultimoAviso < 5000) return;   // un solo cartel aunque fallen varias líneas juntas
+  ultimoAviso = Date.now();
+  alert('No se pudo guardar la corrección en la nube. Revisá la conexión e intentá de nuevo.');
+}
+
 async function guardar(rid, lkey, campos) {
   const actual = { ...(st.ajustes[rid]?.[lkey] || {}) };
   for (const [k, v] of Object.entries(campos)) { if (v === null || v === '' || v === undefined) delete actual[k]; else actual[k] = v; }
   st.ajustes[rid] = { ...(st.ajustes[rid] || {}), [lkey]: Object.keys(actual).length ? actual : undefined };
   if (DEMO || !st.refs) { scheduleRender(); return; }
   const upd = {};
-  for (const [k, v] of Object.entries(campos)) upd[`${rid}/${lkey}/${k}`] = (v === '' || v === undefined) ? null : v;
-  try { await st.refs.ajustes.update(upd); } catch { alert('No se pudo guardar. Revisá la conexión e intentá de nuevo.'); }
+  for (const [k, v] of Object.entries(campos)) upd[`${lkey}/${k}`] = (v === '' || v === undefined) ? null : v;
+  try { await st.refs.remitos.child(rid).child('materiales_obra').update(upd); } catch { avisarNoGuardo(); }
 }
 
 /* ---------- lectura de cantidades ---------- */
@@ -265,6 +273,8 @@ function filas() {
   const out = [];
   for (const r of st.receipts.values()) {
     const fechas = datesFor(r);
+    // Sin fecha propia en el renglón, vale la del encabezado del remito.
+    const enc = datesFor({ ...r, lines: [{ fecha_linea: r.fecha, fecha_devolucion: '' }] })[0];
     const cab = st.ajustes[r.id]?._remito || {};
     r.lines.forEach((ln, i) => {
       const a = st.ajustes[r.id]?.[ln.key] || {};
@@ -284,7 +294,7 @@ function filas() {
       if (/baja/i.test(ln.confianza)) dudas.push('Lectura con poca confianza');
       out.push({
         rid: r.id, lkey: ln.key, remito: text(r.numero_remito) || 's/n', persona: text(r.persona), foto: r.photo === true,
-        dia: f.delivery?.day ?? null, fechaTxt: f.label || '', devTxt: marca ? (f.returnLabel || 'sí') : '',
+        dia: f.delivery?.day ?? enc.delivery?.day ?? null, fechaTxt: f.label || enc.label || '', devTxt: marca ? (f.returnLabel || 'sí') : '',
         material, matKey: normalize(material), unidad: a.unidad || unidadDe(ln.cantidad, ln.descripcion),
         salio, volvio, usado: Math.max(0, salio - volvio), herramienta,
         obra, obraKey: normalize(obra), verificado: a.ok === false ? false : (!!a.ok || !!ln.verificado),
