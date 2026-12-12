@@ -99,11 +99,25 @@ tr.remh .fila{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justif
 .act-b label.cambio{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line-soft)}
 .act-b h4{margin:12px 0 4px;font-size:13px}
 .act-b .aviso{background:var(--red-soft);color:var(--red);border-radius:6px;padding:8px 10px;margin:8px 0}
+.ag{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.ag.con-foto{grid-template-columns:minmax(0,46%) minmax(0,1fr)}
+.ag-foto{background:#F0F1F4;border-radius:6px;text-align:center;overflow:auto;max-height:68vh}
+.ag-foto img{width:100%;display:block;cursor:zoom-in}
+.ag-foto img.zoom{width:220%;max-width:none;cursor:zoom-out}
+.ag-foto .msg{font-size:12px;color:var(--ink-soft);padding:24px 8px}
+.ag form label{display:block;font-size:12px;color:var(--ink-soft);margin-bottom:10px}
+.ag form input:not([type=checkbox]),.ag form select{display:block;width:100%;border:1px solid var(--line);border-radius:5px;padding:6px 8px;min-height:36px;background:#fff;margin-top:3px;font-size:14px}
+.ag .tres{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.ag form label.chk{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--ink)}
+.ag .ya{font-size:12px;color:var(--ink-soft);margin:10px 0 0}
+#agDlg .act-b{max-width:900px}
 .act-b .pie{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
 .print-head{display:none}
 @media (max-width:700px){
   .wrap{padding:10px 8px 40px}
-  .rem-body.with-photo{grid-template-columns:1fr}
+  .rem-body.with-photo,.ag.con-foto{grid-template-columns:minmax(0,1fr)}
+  .ag-foto{max-height:34vh}
+  .ag form input:not([type=checkbox]),.ag form select{font-size:16px}
   .photo{border-right:none;border-bottom:1px solid var(--line)}
   .obra-in input{width:100%}
   tr.remh .fila{justify-content:flex-start;max-width:calc(100vw - 50px)}
@@ -175,8 +189,28 @@ tr.remh .fila{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justif
   <div class="act-b" id="actBody"></div>
 </dialog>
 
+<dialog id="agDlg">
+  <div class="dlg-h"><b id="agTit">Agregar al remito</b><button class="btn sm" id="agCerrar">Cerrar</button></div>
+  <div class="act-b"><div class="ag" id="agCaja">
+    <div class="ag-foto" id="agFoto"></div>
+    <form id="agForm" autocomplete="off">
+      <label>Material<input id="agMat" list="agLista" required placeholder="Como figura en el remito"></label>
+      <datalist id="agLista"></datalist>
+      <div class="tres">
+        <label>Salió<input id="agSalio" inputmode="decimal" required></label>
+        <label>Unidad<select id="agUni"><option>u</option><option>m</option><option>kg</option><option>l</option><option>rollo</option><option>caja</option><option>bolsa</option></select></label>
+        <label>Volvió<input id="agVolvio" inputmode="decimal" placeholder="0"></label>
+      </div>
+      <label class="chk"><input type="checkbox" id="agHerr"> Es una herramienta (hay que devolverla)</label>
+      <div class="aviso" id="agError" role="alert" hidden></div>
+      <div class="pie"><button class="btn" data-fin="cerrar">Guardar y cerrar</button><button class="btn pri" data-fin="otro">➕ Guardar y agregar otro</button></div>
+      <p class="ya" id="agYa"></p>
+    </form>
+  </div></div>
+</dialog>
+
 <script type="module">
-import { receiveReceipt, datesFor, normalize, text, transcribe, GeminiQuotaError, materialSimilarity, newLineKey, publicLine } from './control-remitos-core.js?v=facturas-20261130';
+import { receiveReceipt, datesFor, normalize, text, transcribe, GeminiQuotaError, materialSimilarity, newLineKey, publicLine, suggestProductCategory } from './control-remitos-core.js?v=facturas-20261130';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -384,7 +418,7 @@ function filas() {
       out.push({
         rid: r.id, lkey: ln.key, remito: text(r.numero_remito) || 's/n', persona: text(r.persona), foto: r.photo === true,
         dia: f.delivery?.day ?? enc.delivery?.day ?? null, fechaTxt: f.label || enc.label || '', fechaRem: enc.label || f.label || '', devTxt: marca ? (f.returnLabel || 'sí') : '',
-        material, matKey: normalize(material), clave: claveMaterial(material), unidad, orden: i, actualizado: cab.actualizado || 0,
+        manual: a.manual === true, material, matKey: normalize(material), clave: claveMaterial(material), unidad, orden: i, actualizado: cab.actualizado || 0,
         salio, volvio, usado: Math.max(0, salio - volvio), herramienta,
         obra, obraKey: normalize(obra), verificado: a.ok === false ? false : (!!a.ok || !!ln.verificado),
         original: { material: text(ln.descripcion), cantidad: text(ln.cantidad), devuelta: text(ln.cantidad_devuelta), nota: text(ln.nota_manuscrita) },
@@ -516,15 +550,15 @@ function renderPorRemito(rows) {
   if (!rows.length) { $('main').innerHTML = botonesVista() + `<div class="empty">No hay remitos con estos filtros.</div>`; return; }
   const obras = new Map();
   for (const f of rows) { if (!obras.has(f.obraKey)) obras.set(f.obraKey, { nombre: f.obra, filas: [] }); obras.get(f.obraKey).filas.push(f); }
-  $('main').innerHTML = botonesVista() + `<p class="note noprint">Cada remito con lo que salió y lo que volvió, del más viejo al más nuevo. Si anotaron algo más en el papel, tocá “Actualizar foto”.</p>` +
+  $('main').innerHTML = botonesVista() + `<p class="note noprint">Cada remito con lo que salió y lo que volvió, del más viejo al más nuevo. Si falta algo, tocá “➕ Agregar”. Si anotaron algo más en el papel, también podés tocar “Actualizar foto”.</p>` +
     [...obras.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(o => {
       const rems = porRemito(o.filas);
       return `<section class="obra"><div class="obra-h"><h3>🏗️ ${esc(o.nombre)}</h3><span class="meta">${rems.length} remitos · ${o.filas.length} renglones</span></div>
         <div class="tbl-wrap"><table class="inf"><colgroup><col><col style="width:80px"><col style="width:95px"><col style="width:95px"><col style="width:95px"><col style="width:170px"></colgroup>
         <thead><tr><th>Material</th><th>Unidad</th><th class="n">Salió</th><th class="n">Volvió</th><th class="n">Usado</th><th>Estado</th></tr></thead><tbody>
         ${rems.map(fs => { const f0 = fs[0]; return `<tr class="remh"><td colspan="6"><div class="fila"><span><b>Remito ${esc(f0.remito)}</b> · ${esc(f0.fechaRem || 'sin fecha')}${f0.persona ? ' · ' + esc(f0.persona) : ''}${f0.actualizado ? ' · foto actualizada el ' + esc(new Date(f0.actualizado).toLocaleDateString('es-AR')) : ''}</span>
-          <span class="noprint">${f0.foto ? `<button class="btn sm" data-foto="${esc(f0.rid)}">Ver foto</button> ` : ''}<button class="btn sm" data-actualizar="${esc(f0.rid)}">🔄 Actualizar foto</button></span></div></td></tr>` +
-          fs.map(f => `<tr><td>${esc(f.material)}${f.dudas.length || !f.verificado ? '<span class="warn-ico" title="Sin verificar o con dudas">!</span>' : ''}</td><td>${esc(f.unidad)}</td><td class="n">${fmt(f.salio)}</td><td class="n">${fmt(f.volvio)}</td>
+          <span class="noprint">${f0.foto ? `<button class="btn sm" data-foto="${esc(f0.rid)}">Ver foto</button> ` : ''}<button class="btn sm" data-agregar="${esc(f0.rid)}">➕ Agregar</button> <button class="btn sm" data-actualizar="${esc(f0.rid)}">🔄 Actualizar foto</button></span></div></td></tr>` +
+          fs.map(f => `<tr><td>${esc(f.material)}${f.dudas.length || !f.verificado ? '<span class="warn-ico" title="Sin verificar o con dudas">!</span>' : ''}${f.manual ? ` <button class="btn sm noprint" data-quitar="${esc(f.lkey)}" data-rid="${esc(f.rid)}" title="Quitar este renglón agregado a mano">🗑️ Quitar</button>` : ''}</td><td>${esc(f.unidad)}</td><td class="n">${fmt(f.salio)}</td><td class="n">${fmt(f.volvio)}</td>
             <td class="n used">${f.herramienta ? '–' : fmt(f.usado)}</td><td>${f.herramienta ? (f.volvio >= f.salio ? '<span class="tag devuelto">Herramienta devuelta</span>' : '<span class="tag pend">Herramienta sin devolver</span>') : estadoTag(f)}</td></tr>`).join(''); }).join('')}
         </tbody></table></div></section>`;
     }).join('');
@@ -573,7 +607,7 @@ function renderVerificar(sinVer) {
       return `<article class="rem" id="rem-${esc(rid)}">
         <div class="rem-h"><div><span class="t">Remito ${esc(f0.remito)}</span> <span class="meta">${esc(f0.fechaRem || 'sin fecha')}${f0.persona ? ' · ' + esc(f0.persona) : ''}</span></div>
           <label class="obra-in">Obra <input data-obra-remito="${esc(rid)}" value="${esc(f0.obra === 'Sin obra' ? '' : f0.obra)}" placeholder="Escribí la obra"></label>
-          <span><button class="btn sm" data-actualizar="${esc(rid)}">🔄 Actualizar foto</button> <button class="btn sm ok" data-ok-remito="${esc(rid)}">✓ Verificar todo el remito</button></span></div>
+          <span><button class="btn sm" data-agregar="${esc(rid)}">➕ Agregar</button> <button class="btn sm" data-actualizar="${esc(rid)}">🔄 Actualizar foto</button> <button class="btn sm ok" data-ok-remito="${esc(rid)}">✓ Verificar todo el remito</button></span></div>
         <div class="rem-body${f0.foto ? ' with-photo' : ''}">${fotoHtml}
           <div class="tbl-wrap"><table class="vt"><thead><tr><th>Material</th><th class="n">Salió</th><th class="n">Volvió</th><th>Unidad</th><th></th></tr></thead><tbody>
           ${fs.map(f => `<tr data-r="${esc(f.rid)}" data-l="${esc(f.lkey)}">
@@ -583,7 +617,7 @@ function renderVerificar(sinVer) {
             <td class="n" data-lbl="Volvió"><input class="num" data-campo="volvio" inputmode="decimal" value="${f.volvio}"></td>
             <td data-lbl="Unidad"><select data-campo="unidad">${['m','u','kg','l','rollo','caja','bolsa'].map(u => `<option${u === f.unidad ? ' selected' : ''}>${u}</option>`).join('')}</select></td>
             <td><button class="btn sm ok" data-ok>✓</button></td></tr>`).join('')}
-          </tbody></table></div></div></article>`;
+          </tbody></table><div style="padding:10px"><button class="btn sm" data-agregar="${esc(rid)}">➕ Agregar lo que falta</button></div></div></div></article>`;
     }).join('');
   for (const rid of grupos.keys()) if (!st.fotos.has(rid) && st.receipts.get(rid)?.photo === true && grupos.size <= 6) cargarFoto(rid);
 }
@@ -761,6 +795,84 @@ $('actBody').addEventListener('click', async e => {
   } catch { b.disabled = false; b.textContent = 'Guardar'; alert('No se pudo guardar el remito actualizado. Revisá la conexión e intentá de nuevo.'); }
 });
 
+/* ---------- agregar a mano lo que no se leyó ---------- */
+const agr = { rid: null, fin: 'otro', herrTocado: false, uniTocado: false, guardando: false };
+async function abrirAgregar(rid) {
+  const r = st.receipts.get(rid); if (!r) return;
+  agr.rid = rid; agr.sumados = 0;
+  $('agTit').textContent = 'Agregar al remito ' + (text(r.numero_remito) || 's/n');
+  $('agLista').innerHTML = [...new Map(filas().map(f => [f.clave, f.material])).values()].sort((a, b) => a.localeCompare(b, 'es')).map(n => `<option value="${esc(n)}">`).join('');
+  limpiarAgregar(); pintarYa();
+  const conFoto = r.photo === true;
+  $('agCaja').classList.toggle('con-foto', conFoto); $('agFoto').hidden = !conFoto;
+  $('agFoto').innerHTML = '<div class="msg">Cargando foto…</div>';
+  $('agDlg').showModal(); $('agMat').focus();
+  if (!conFoto) return;
+  let src = st.fotos.get(rid);
+  if (!src || src === 'error' || src === 'cargando') src = await cargarFoto(rid);
+  if (agr.rid !== rid) return;
+  $('agFoto').innerHTML = src && src !== 'error' ? `<img src="${src}" alt="Foto del remito" title="Tocá para agrandar">` : '<div class="msg">No se pudo cargar la foto.</div>';
+}
+function limpiarAgregar() {
+  $('agForm').reset(); $('agError').hidden = true; agr.herrTocado = agr.uniTocado = false;
+}
+function pintarYa() {
+  const ya = filas().filter(f => f.rid === agr.rid).sort((a, b) => a.orden - b.orden);
+  $('agYa').innerHTML = `<b>Ya está en este remito (${ya.length}):</b> ` + ya.map(f => `${esc(f.material)} (${fmt(f.salio)} ${esc(f.unidad)})`).join(' · ');
+}
+function errorAgregar(msg) { $('agError').textContent = msg; $('agError').hidden = false; }
+$('agCerrar').onclick = () => $('agDlg').close();
+$('agFoto').onclick = e => e.target.classList.toggle('zoom', e.target.tagName === 'IMG' && !e.target.classList.contains('zoom'));
+$('agHerr').addEventListener('change', () => { agr.herrTocado = true; });
+$('agUni').addEventListener('change', () => { agr.uniTocado = true; });
+// Si el material ya se usó, propone la misma unidad y si es herramienta.
+$('agMat').addEventListener('input', () => {
+  const v = $('agMat').value.trim(); if (!v) return;
+  const k = claveMaterial(v), igual = filas().find(f => f.clave === k);
+  if (!agr.uniTocado) $('agUni').value = igual?.unidad || (porMetro(v) ? 'm' : 'u');
+  if (!agr.herrTocado) $('agHerr').checked = igual ? igual.herramienta : suggestProductCategory(v) === 'herramientas_equipos';
+});
+$('agForm').addEventListener('click', e => { const b = e.target.closest('[data-fin]'); if (b) agr.fin = b.dataset.fin; });
+$('agForm').addEventListener('keydown', e => { if (e.key === 'Enter') agr.fin = 'otro'; });
+$('agForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (agr.guardando) return;
+  $('agError').hidden = true;
+  const rid = agr.rid, fin = agr.fin, material = $('agMat').value.trim(), unidad = $('agUni').value, herramienta = $('agHerr').checked;
+  const leer = id => { const t = $(id).value.trim(); return !t ? null : /^\d+(?:[.,]\d+)?$/.test(t) ? Number(t.replace(',', '.')) : NaN; };
+  const salio = leer('agSalio'), volvio = leer('agVolvio') ?? 0;
+  if (!material) return errorAgregar('Escribí el material.');
+  if (!(salio > 0)) return errorAgregar('En “Salió” poné solo el número, por ejemplo 4 o 2,5.');
+  if (Number.isNaN(volvio)) return errorAgregar('En “Volvió” poné solo el número, o dejalo vacío.');
+  if (volvio > salio) return errorAgregar('Volvió más de lo que salió. Revisá las cantidades.');
+  if (!DEMO && !st.online) return errorAgregar('Sin conexión. Conectate para guardar.');
+  const repetido = filas().find(f => f.rid === rid && f.clave === claveMaterial(material) && f.unidad === unidad);
+  if (repetido && !confirm(`“${repetido.material}” ya está en este remito con ${fmt(repetido.salio)} ${repetido.unidad}. ¿Lo agregás igual? Se van a sumar.`)) return;
+  const k = newLineKey(), R = `remitos/${rid}`, M = `${R}/materiales_obra/${k}`;
+  const sugerido = suggestProductCategory(material);
+  const linea = { descripcion: material, cantidad: `${fmt(salio)} ${unidad}`, cantidad_devuelta: volvio ? fmt(volvio) : '', devolucion_marcada: volvio > 0, confianza: 'alta',
+    rubro: herramienta ? 'herramientas_equipos' : sugerido === 'herramientas_equipos' ? 'consumibles' : sugerido };
+  const orden = Math.max(-1, ...(st.receipts.get(rid)?.lines || []).map(l => l.order)) + 1;
+  // Se escribió mirando el papel: entra ya verificado.
+  const upd = { [`${R}/lines/${k}`]: publicLine(linea, orden), [`${M}/material`]: material, [`${M}/salio`]: salio, [`${M}/volvio`]: volvio, [`${M}/unidad`]: unidad,
+    [`${M}/tipo`]: linea.rubro, [`${M}/manual`]: true, [`${M}/ok`]: { fecha: Date.now() } };
+  agr.guardando = true;
+  try {
+    if (DEMO) demoGuardar(upd); else await st.room.update(upd);
+    scheduleRender();
+    if (fin === 'cerrar') $('agDlg').close();
+    else { limpiarAgregar(); pintarYa(); $('agMat').focus(); }
+  } catch { errorAgregar('No se pudo guardar. Revisá la conexión e intentá de nuevo.'); }
+  finally { agr.guardando = false; }
+});
+async function quitarManual(rid, k) {
+  const f = filas().find(x => x.rid === rid && x.lkey === k);
+  if (!f?.manual || !confirm(`¿Quitar “${f.material}” del remito ${f.remito}? Lo habías agregado a mano.`)) return;
+  if (!DEMO && !st.online) { alert('Sin conexión. Conectate para quitarlo.'); return; }
+  const upd = { [`remitos/${rid}/lines/${k}`]: null, [`remitos/${rid}/materiales_obra/${k}`]: null };
+  try { if (DEMO) demoGuardar(upd); else await st.room.update(upd); scheduleRender(); } catch { avisarNoGuardo(); }
+}
+
 /* ---------- eventos ---------- */
 $('tabs').onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) { st.tab = b.dataset.tab; render(); } };
 for (const id of ['fObra','fDesde','fHasta','fSoloVerif']) $(id).addEventListener('change', render);
@@ -776,6 +888,8 @@ $('main').addEventListener('click', e => {
   const t = e.target;
   if (t.closest('[data-go-upload]')) return irASubir();
   const vis = t.closest('[data-vista]'); if (vis) { st.vista = vis.dataset.vista; render(); return; }
+  const ag = t.closest('[data-agregar]'); if (ag) return abrirAgregar(ag.dataset.agregar);
+  const qu = t.closest('[data-quitar]'); if (qu) return quitarManual(qu.dataset.rid, qu.dataset.quitar);
   const ac = t.closest('[data-actualizar]'); if (ac) return elegirFoto(ac.dataset.actualizar);
   const un = t.closest('[data-unir]');
   if (un) {
@@ -881,7 +995,8 @@ function demoGuardar(upd) {
     const [raiz, rid, seccion, k, campo] = ruta.split('/');
     if (raiz !== 'remitos') continue;
     const r = st.receipts.get(rid);
-    if (seccion === 'materiales_obra') { const a = st.ajustes[rid] ??= {}; (a[k] ??= {})[campo] = v; }
+    if (v === null && !campo) { if (seccion === 'lines') r.lines = r.lines.filter(l => l.key !== k); else delete st.ajustes[rid]?.[k]; }
+    else if (seccion === 'materiales_obra') { const a = st.ajustes[rid] ??= {}; (a[k] ??= {})[campo] = v; }
     else if (seccion === 'lines' && campo) r.lines.find(l => l.key === k)[campo] = v;
     else if (seccion === 'lines') r.lines.push({ key: k, ...v });
   }
