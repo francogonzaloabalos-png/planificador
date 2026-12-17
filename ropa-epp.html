@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ropa de trabajo y EPP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F5F6F8; --surface:#fff; --ink:#1C2333; --ink-soft:#5B6478; --line:#E1E4EA; --line-soft:#EEF0F3;
+  --accent:#2F6F5E; --accent-soft:#DCEAE5; --amber:#C98A2C; --amber-soft:#F5E8D3; --red:#C1443C; --red-soft:#F6DEDC;
+  --grey:#8A93A6; --grey-soft:#E7E9ED; --blue:#2E5E8C; --blue-soft:#DDE8F3; --radius:6px;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:'IBM Plex Sans',sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
+button,input,select{font-family:inherit;font-size:13px}
+button{cursor:pointer}
+.wrap{padding:14px 16px 40px;max-width:1200px}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.top h2{margin:0;font-size:18px}
+.top .sub{color:var(--ink-soft);font-size:12.5px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:var(--radius);padding:7px 12px;min-height:34px}
+.btn:hover{border-color:var(--grey)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.sm{padding:4px 9px;min-height:28px;font-size:12px}
+.btn:disabled{opacity:.55;cursor:default}
+.sync{font-size:12px;color:var(--ink-soft);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--grey)}
+.dot.on{background:var(--accent)} .dot.off{background:var(--red)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;text-align:left;color:inherit}
+button.card{cursor:pointer} button.card.act{outline:2px solid var(--ink)}
+.card .k{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);font-weight:600}
+.card .v{font-size:22px;font-weight:700;margin-top:2px}
+.card.mal .v{color:var(--red)} .card.warn .v{color:var(--amber)} .card.bien .v{color:var(--accent)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:12px}
+.filters label{display:flex;flex-direction:column;font-size:11.5px;color:var(--ink-soft);gap:3px}
+.filters input,.filters select{border:1px solid var(--line);border-radius:var(--radius);padding:6px 8px;min-height:32px;background:#fff}
+.filters .chk{flex-direction:row;align-items:center;gap:6px;font-size:12.5px;color:var(--ink);min-height:32px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px;flex-wrap:wrap}
+.tabs button{border:none;background:none;padding:8px 12px;border-bottom:2px solid transparent;color:var(--ink-soft);font-weight:500}
+.tabs button.act{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.cnt{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--grey-soft);font-size:11px;margin-left:4px;text-align:center}
+.vista{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;font-size:12.5px;color:var(--ink-soft)}
+.vista .btn.act{background:var(--ink);border-color:var(--ink);color:#fff}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:8px;margin-bottom:14px;overflow:hidden}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--ink-soft);text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-weight:600;background:#FAFBFC}
+td{padding:7px 10px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+td.n,th.n{text-align:right;font-family:'IBM Plex Mono',monospace;white-space:nowrap}
+td.f{font-family:'IBM Plex Mono',monospace;white-space:nowrap}
+tr.grupo td{background:#F3F5F8;font-weight:600;border-top:1px solid var(--line)}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.tag.vencido{background:var(--red-soft);color:var(--red)}
+.tag.pronto{background:var(--amber-soft);color:#8A5A12}
+.tag.bien{background:var(--accent-soft);color:var(--accent)}
+.tag.sinf{background:var(--grey-soft);color:var(--ink-soft)}
+.orig{font-size:11.5px;color:var(--ink-soft)}
+table.ent{min-width:820px}
+.box > .tbl-wrap > table:not(.ent){min-width:640px}
+.ent input{border:1px solid var(--line);border-radius:5px;padding:4px 6px;min-height:30px;width:100%;background:#fff}
+.ent input.num{width:64px;text-align:right}
+.ent input[type=date]{width:140px}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:8px;padding:28px;text-align:center;color:var(--ink-soft)}
+.empty b{color:var(--ink)}
+.note{font-size:12px;color:var(--ink-soft);margin:-4px 0 12px}
+dialog{border:none;border-radius:10px;padding:0;max-width:96vw;max-height:94vh;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(20,25,35,.6)}
+.dlg-h{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);gap:10px}
+.dlg-b{overflow:auto;max-height:calc(94vh - 50px);background:#2b2f36;text-align:center}
+.dlg-b img{max-width:100%;display:block;margin:0 auto}
+.dlg-b img.zoom{max-width:none}
+#cgDlg{width:1100px}
+.cg{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:14px 16px;overflow:auto;max-height:calc(94vh - 50px)}
+.cg.con-foto{grid-template-columns:minmax(0,40%) minmax(0,1fr)}
+.cg-foto{background:#F0F1F4;border-radius:6px;text-align:center;overflow:auto;max-height:72vh}
+.cg-foto img{width:100%;display:block;cursor:zoom-in}
+.cg-foto img.zoom{width:230%;max-width:none;cursor:zoom-out}
+.cg-foto .msg{font-size:12px;color:var(--ink-soft);padding:24px 8px}
+.cg label.gen{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12.5px;color:var(--ink-soft);margin-bottom:10px}
+.cg input{border:1px solid var(--line);border-radius:5px;padding:5px 7px;min-height:34px;width:100%;background:#fff;font-size:14px}
+.cg label.gen input{width:160px}
+.fila{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.4fr) 70px 60px 140px 34px;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line-soft)}
+.fila.cab{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--ink-soft);font-weight:600;border-bottom:1px solid var(--line)}
+.fila input.num{text-align:right}
+.fila .x{border:1px solid var(--line);background:#fff;border-radius:5px;min-height:34px;color:var(--ink-soft)}
+.aviso{background:var(--amber-soft);color:#6E4A10;border-radius:6px;padding:8px 10px;margin:0 0 10px;font-size:13px;text-align:left}
+.aviso.mal{background:var(--red-soft);color:var(--red)}
+.pie{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-top:12px}
+.print-head{display:none}
+@media (max-width:700px){
+  .wrap{padding:10px 8px 40px}
+  .filters label{flex:1 1 130px}
+  .cg.con-foto{grid-template-columns:minmax(0,1fr)}
+  .cg-foto{max-height:34vh}
+  .fila{grid-template-columns:1fr 1fr 1fr;padding:10px 0}
+  .fila.cab{display:none}
+  .fila > :nth-child(1),.fila > :nth-child(2){grid-column:1/-1}
+  .fila [data-lbl]::before{content:attr(data-lbl);display:block;font-size:11px;color:var(--ink-soft)}
+  .fila .x{grid-column:3;justify-self:end;width:44px}
+  .cg input{font-size:16px}
+}
+@media print{
+  body{background:#fff;font-size:11.5px}
+  .noprint,.filters,.tabs,.cards,.acts,.top,.vista{display:none!important}
+  .print-head{display:block;margin-bottom:10px}
+  .print-head h1{font-size:17px;margin:0 0 2px}
+  .print-head div{font-size:11.5px;color:#444}
+  .box{border-color:#bbb}
+  .wrap{padding:0;max-width:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h2>Ropa de trabajo y EPP</h2>
+      <div class="sub">Qué se le entregó a cada persona y cuándo. A los <b id="mesesTxt">6</b> meses de cada entrega toca entregar de nuevo.</div>
+    </div>
+    <div class="acts">
+      <span class="sync" id="sync"><span class="dot" id="dot"></span><span id="syncTxt">Conectando…</span></span>
+      <button class="btn pri" id="subirBtn">📷 Subir planilla</button>
+      <button class="btn" id="manoBtn">➕ Cargar a mano</button>
+      <button class="btn" id="csvBtn">📊 Excel</button>
+      <button class="btn" id="printBtn">🖨️ Informe</button>
+    </div>
+  </div>
+
+  <div class="print-head" id="printHead"></div>
+  <div class="cards" id="cards"></div>
+
+  <div class="filters">
+    <label>Persona<select id="fPersona"><option value="">Todas las personas</option></select></label>
+    <label>Buscar<input type="search" id="fBuscar" placeholder="ej. botines"></label>
+    <label class="chk"><input type="checkbox" id="fRemitos"> Sumar también el EPP de los remitos</label>
+    <button class="btn sm" id="fLimpiar">Limpiar filtros</button>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button data-tab="informe" class="act">Próximas entregas</button>
+    <button data-tab="entregas">Todas las entregas<span class="cnt" id="cEnt"></span></button>
+  </div>
+
+  <div id="main"></div>
+</div>
+
+<input type="file" id="cgFile" accept="image/*" hidden>
+<dialog id="cgDlg">
+  <div class="dlg-h"><b id="cgTit">Cargar entregas</b><button class="btn sm" id="cgCerrar">Cancelar</button></div>
+  <div class="cg" id="cgCaja">
+    <div class="cg-foto" id="cgFoto"></div>
+    <form id="cgForm" autocomplete="off" novalidate>
+      <div id="cgEstado"></div>
+      <label class="gen">Fecha de entrega (para las filas que no tienen) <input type="date" id="cgFecha"></label>
+      <div class="fila cab"><span>Persona</span><span>Qué se entregó</span><span>Talle</span><span>Cant.</span><span>Fecha</span><span></span></div>
+      <div id="cgFilas"></div>
+      <datalist id="dlPersonas"></datalist>
+      <datalist id="dlPrendas"></datalist>
+      <div class="pie"><button type="button" class="btn" id="cgMas">➕ Agregar fila</button><button type="submit" class="btn pri" id="cgGuardar">Guardar</button></div>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="fotoDlg">
+  <div class="dlg-h"><b id="fotoTit">Foto</b><span><button class="btn sm" id="fotoZoom">🔍 Tamaño real</button> <button class="btn sm" id="fotoCerrar">Cerrar</button></span></div>
+  <div class="dlg-b"><img id="fotoImg" alt="Foto"></div>
+</dialog>
+
+<script type="module">
+import { receiveReceipt, datesFor, normalize, text, GeminiQuotaError, requestGeminiTranscription, geminiTranscriptionData } from './control-remitos-core.js?v=facturas-20261130';
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DEMO = new URLSearchParams(location.search).has('demo');
+const DAY = 86400000;
+const MESES = 6;          // a los 6 meses de la entrega toca entregar de nuevo
+const PRONTO = 30;        // "vence pronto": faltan 30 días o menos
+const fmt = n => Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100).replace('.', ',');
+
+/* ---------- estado ---------- */
+// Las entregas se guardan en la sala de Control de remitos, en remitos/epp-<id> (las reglas de Firebase
+// solo dejan escribir ahí). No tienen version 1, así que Control de remitos y Materiales por obra no las ven.
+const st = {
+  values: {}, fotos: new Map(), conn: null, room: null, refs: null, online: false, ready: false, error: '',
+  tab: 'informe', vista: 'fecha', estado: '', pendienteRender: false
+};
+
+/* ---------- fechas (siempre AAAA-MM-DD) ---------- */
+const hoyIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const diaIso = day => new Date(day * DAY).toISOString().slice(0, 10);
+function leerFecha(v) {
+  const s = text(v);
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return valida(+m[1], +m[2], +m[3]);
+  m = s.match(/^(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{2}|\d{4})$/);
+  if (m) return valida(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2], +m[1]);
+  return '';
+}
+function valida(y, mo, d) {
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return y > 2000 && y < 2100 && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? t.toISOString().slice(0, 10) : '';
+}
+function sumarMeses(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const fin = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate();   // último día del mes de destino
+  return new Date(Date.UTC(y, m - 1 + n, Math.min(d, fin))).toISOString().slice(0, 10);
+}
+const verFecha = iso => iso ? iso.split('-').reverse().join('/') : '';
+const diasEntre = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / DAY);
+
+/* ---------- conexión (la misma sala que usa Control de remitos) ---------- */
+function parentConnection() {
+  try {
+    if (parent === window) return null;
+    const saved = JSON.parse(parent.localStorage.getItem('planificador_sync_v1') || parent.sessionStorage.getItem('planificador_sync_v1'));
+    if (!saved?.config?.databaseURL || !saved.room) return null;
+    const url = saved.config.databaseURL.replace(/\/+$/, '');
+    const sdk = parent.firebase;
+    const app = [...(sdk?.apps || [])].reverse().find(a => a.name.startsWith('planificador-')
+      && a.options.databaseURL?.replace(/\/+$/, '') === url && a.options.projectId === saved.config.projectId);
+    if (!app) return null;
+    return { sdk, app, room: saved.room, key: url + '|' + saved.room };
+  } catch { return null; }
+}
+function connect() {
+  const c = parentConnection();
+  if (!c) { if (!st.conn) syncText(); return; }
+  if (st.conn?.key === c.key && st.conn.app === c.app) return;
+  disconnect();
+  st.conn = c;
+  const db = c.sdk.database(c.app);
+  const room = st.room = db.ref('controlRemitos').child(c.room);
+  st.refs = { remitos: room.child('remitos'), info: db.ref('.info/connected') };
+  st.refs.remitos.on('value', snap => { st.values = snap.val() || {}; st.ready = true; st.error = ''; scheduleRender(); },
+    () => { st.error = 'No se pudieron leer los datos de la sala.'; scheduleRender(); });
+  st.refs.info.on('value', snap => { st.online = snap.val() === true; syncText(); });
+}
+function disconnect() {
+  if (!st.refs) return;
+  try { st.refs.remitos.off(); st.refs.info.off(); } catch {}
+  st.refs = null; st.conn = null; st.room = null;
+}
+function syncText() {
+  const dot = $('dot'), t = $('syncTxt');
+  if (DEMO) { dot.className = 'dot on'; t.textContent = 'Datos de ejemplo'; return; }
+  if (!st.conn) { dot.className = 'dot off'; t.textContent = 'Sin sincronización'; return; }
+  dot.className = 'dot ' + (st.online ? 'on' : 'off');
+  t.textContent = st.online ? 'Guardado en la nube' : 'Sin conexión';
+}
+async function escribir(upd) {
+  if (DEMO) { demoGuardar(upd); scheduleRender(); return; }
+  if (!st.room) throw new Error('Falta conectar la sincronización.');
+  if (!st.online) throw new Error('Sin conexión. Conectate para guardar.');
+  await st.room.update(upd);
+}
+
+/* ---------- qué es cada cosa ---------- */
+const TIPOS = [
+  [/PANTAL/, 'Pantalón'], [/CAMISA/, 'Camisa'], [/CAMPERA|PARKA/, 'Campera'], [/BUZO/, 'Buzo'], [/POLAR/, 'Polar'],
+  [/REMERA/, 'Remera'], [/CHOMBA/, 'Chomba'], [/MAMELUCO|OVEROL|ENTERITO/, 'Mameluco'], [/BOTIN/, 'Botines'],
+  [/BOTA/, 'Botas'], [/ZAPAT/, 'Zapatos'], [/CASCO/, 'Casco'], [/GUANTE/, 'Guantes'], [/ANTEOJ|GAFA|LENTE/, 'Anteojos'],
+  [/AUDITIV|TAPON|OREJER/, 'Protector auditivo'], [/CHALECO/, 'Chaleco'], [/FAJA/, 'Faja'], [/ARNE/, 'Arnés'],
+  [/CABO DE VIDA|COLA DE AMARRE|COLA DE AVORRE/, 'Cabo de vida'], [/CAPA|IMPERMEAB|PILOTO|LLUVIA/, 'Ropa de lluvia'],
+  [/GORR/, 'Gorro'], [/BARBIJO|MASCAR|RESPIRAD|SOLDAR/, 'Barbijo / máscara'], [/DELANTAL/, 'Delantal'], [/PROTECTOR SOLAR/, 'Protector solar']
+];
+function tipoDe(prenda) {
+  const n = normalize(prenda);
+  for (const [re, nombre] of TIPOS) if (re.test(n)) return { key: nombre, nombre };
+  const key = n.split(' ').filter(p => p.length > 2 && !/^\d/.test(p)).sort().join(' ') || n;
+  return { key, nombre: text(prenda) };
+}
+const claveP = p => normalize(p).split(' ').filter(Boolean).sort().join(' ');
+// En los remitos el rubro "EPP y sujeción" también trae sogas y eslingas: esas no son de una persona.
+const NO_PERSONAL = /\b(SOGA|ESLINGA|CORBATIN|PRECINTO|CADENA)\b/;
+function num(v) { const m = text(v).match(/\d+(?:[.,]\d+)?/); return m ? Number(m[0].replace(',', '.')) : null; }
+
+/* ---------- datos ---------- */
+function entregas() {
+  const out = [];
+  const conRemitos = $('fRemitos').checked;
+  for (const [id, v] of Object.entries(st.values)) {
+    if (!v) continue;
+    if (v.tipo === 'ropa_epp' && /^epp-/.test(id)) {
+      for (const [fk, f] of Object.entries(v.filas || {})) {
+        if (!f) continue;
+        const t = tipoDe(f.prenda);
+        out.push({ rid: id, fk, origen: v.foto ? 'planilla' : 'mano', editable: true, foto: v.foto === true,
+          persona: text(f.persona), pkey: claveP(f.persona), prenda: text(f.prenda), tipo: t.nombre, tkey: t.key,
+          talle: text(f.talle), cantidad: Number.isFinite(f.cantidad) ? f.cantidad : 1, fecha: leerFecha(f.fecha), creado: v.creado || 0 });
+      }
+      continue;
+    }
+    if (!conRemitos || v.version !== 1) continue;
+    const r = receiveReceipt(id, v); if (!r) continue;
+    const fechas = datesFor(r);
+    const enc = datesFor({ ...r, lines: [{ fecha_linea: r.fecha, fecha_devolucion: '' }] })[0];
+    const ajustes = v.materiales_obra || {};
+    r.lines.forEach((ln, i) => {
+      const a = ajustes[ln.key] || {};
+      const prenda = text(a.material) || text(ln.descripcion);
+      if ((a.tipo || ln.rubro) !== 'epp_sujecion' || NO_PERSONAL.test(normalize(prenda)) || /^DEVOLUC/.test(normalize(prenda))) return;
+      const cant = a.salio ?? num(ln.cantidad) ?? 1, volvio = a.volvio ?? num(ln.cantidad_devuelta) ?? 0;
+      if (volvio >= cant) return;   // si lo devolvió, ya no lo tiene
+      const day = fechas[i]?.delivery?.day ?? enc?.delivery?.day;
+      const t = tipoDe(prenda);
+      out.push({ rid: id, fk: ln.key, origen: 'remito', editable: false, foto: r.photo === true, remito: text(r.numero_remito) || 's/n',
+        persona: text(r.persona), pkey: claveP(r.persona), prenda, tipo: t.nombre, tkey: t.key, talle: '',
+        cantidad: cant - volvio, fecha: day != null ? diaIso(day) : '', creado: 0 });
+    });
+  }
+  return out.filter(e => e.pkey);
+}
+// Por persona y por tipo de prenda vale la última entrega.
+function proximas(lista) {
+  const hoy = hoyIso(), ult = new Map();
+  for (const e of lista) {
+    const k = e.pkey + '|' + e.tkey, prev = ult.get(k);
+    if (!prev || (e.fecha || '') > (prev.fecha || '') || ((e.fecha || '') === (prev.fecha || '') && e.creado > prev.creado)) ult.set(k, e);
+  }
+  const cant = new Map();
+  for (const e of lista) { const u = ult.get(e.pkey + '|' + e.tkey); if (u && (e.fecha || '') === (u.fecha || '')) cant.set(u, (cant.get(u) || 0) + (e.cantidad || 0)); }
+  return [...ult.values()].map(x => {
+    const e = { ...x, cantidad: cant.get(x) ?? x.cantidad };
+    if (!e.fecha) return { ...e, vence: '', dias: null, estado: 'sinf' };
+    const vence = sumarMeses(e.fecha, MESES), dias = diasEntre(vence, hoy);
+    return { ...e, vence, dias, estado: dias <= 0 ? 'vencido' : dias <= PRONTO ? 'pronto' : 'bien' };
+  });
+}
+function nombres(lista) {
+  const m = new Map();
+  for (const e of [...lista].sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''))) m.set(e.pkey, e.persona);
+  return m;
+}
+function filtrar(lista) {
+  const p = $('fPersona').value, q = normalize($('fBuscar').value);
+  return lista.filter(e => (!p || e.pkey === p) && (!q || normalize(`${e.prenda} ${e.tipo} ${e.persona} ${e.talle}`).includes(q)));
+}
+
+/* ---------- pantalla ---------- */
+function scheduleRender() {
+  const a = document.activeElement;
+  if (a && a.closest && a.closest('#main') && a.tagName === 'INPUT') { st.pendienteRender = true; return; }
+  render();
+}
+document.addEventListener('focusout', () => setTimeout(() => {
+  if (st.pendienteRender && !(document.activeElement?.closest?.('#main') && document.activeElement.tagName === 'INPUT')) { st.pendienteRender = false; render(); }
+}, 0));
+
+const ETQ = { vencido: 'Ya le toca', pronto: 'Le toca pronto', bien: 'Al día', sinf: 'Falta la fecha' };
+function estadoTag(e) {
+  if (e.estado === 'sinf') return '<span class="tag sinf">Falta la fecha</span>';
+  if (e.estado === 'vencido') return `<span class="tag vencido">${e.dias === 0 ? 'Le toca hoy' : 'Le toca desde hace ' + hace(-e.dias)}</span>`;
+  if (e.estado === 'pronto') return `<span class="tag pronto">Le toca en ${e.dias} ${e.dias === 1 ? 'día' : 'días'}</span>`;
+  return `<span class="tag bien">Al día (faltan ${Math.round(e.dias / 30)} meses)</span>`.replace('(faltan 1 meses)', '(falta 1 mes)');
+}
+// Días a texto: hasta 2 meses en días, después en meses y desde los 2 años en años.
+function hace(d) {
+  if (d < 60) return d + (d === 1 ? ' día' : ' días');
+  const m = Math.floor(d / 30.44);
+  return m < 24 ? m + ' meses' : Math.floor(m / 12) + ' años';
+}
+const origenTxt = e => e.origen === 'remito' ? `Remito ${esc(e.remito)}` : e.origen === 'planilla' ? 'Planilla' : 'Cargado a mano';
+
+function render() {
+  syncText();
+  const todas = entregas();
+  pintarPersonas(todas);
+  const lista = filtrar(todas), prox = proximas(lista);
+  const cuenta = k => prox.filter(e => e.estado === k).length;
+  $('cEnt').textContent = lista.length;
+  $('cards').innerHTML = [['', 'Personas', new Set(prox.map(e => e.pkey)).size, ''], ['vencido', 'Ya les toca', cuenta('vencido'), 'mal'],
+    ['pronto', `Les toca en ${PRONTO} días`, cuenta('pronto'), 'warn'], ['bien', 'Al día', cuenta('bien'), 'bien']]
+    .map(([k, t, v, c]) => k ? `<button class="card ${c}${st.estado === k ? ' act' : ''}" data-estado="${k}" title="Tocá para ver solo estos"><div class="k">${t}</div><div class="v">${v}</div></button>`
+      : `<div class="card"><div class="k">${t}</div><div class="v">${v}</div></div>`).join('');
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('act', b.dataset.tab === st.tab));
+  if (!DEMO && !st.conn) {
+    $('main').innerHTML = `<div class="empty"><b>Falta conectar la sincronización.</b><br>Las entregas se guardan en la nube del planificador. Configurala en <b>⚙ Sincronización</b> (menú de la izquierda) y volvé a esta pestaña.</div>`;
+    return;
+  }
+  if (st.error) { $('main').innerHTML = `<div class="empty"><b>${esc(st.error)}</b></div>`; return; }
+  if (!DEMO && !st.ready) { $('main').innerHTML = `<div class="empty">Leyendo las entregas…</div>`; return; }
+  if (!todas.length) {
+    $('main').innerHTML = `<div class="empty"><b>Todavía no hay entregas cargadas.</b><br>Sacale una foto a la planilla de entrega y tocá <b>📷 Subir planilla</b>, o cargala con <b>➕ Cargar a mano</b>.</div>`;
+    return;
+  }
+  if (st.tab === 'informe') renderInforme(prox); else renderEntregas(lista);
+}
+function pintarPersonas(todas) {
+  const sel = $('fPersona'), actual = sel.value, ns = nombres(todas);
+  const html = '<option value="">Todas las personas</option>' + [...ns].sort((a, b) => a[1].localeCompare(b[1], 'es')).map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('');
+  if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; sel.value = ns.has(actual) ? actual : ''; }
+  const prendas = [...new Set([...TIPOS.map(t => t[1]), ...todas.map(e => e.prenda)])].sort((a, b) => a.localeCompare(b, 'es'));
+  $('dlPersonas').innerHTML = [...new Set(ns.values())].sort().map(n => `<option value="${esc(n)}">`).join('');
+  $('dlPrendas').innerHTML = prendas.map(n => `<option value="${esc(n)}">`).join('');
+}
+
+function renderInforme(prox) {
+  const ns = nombres(entregas());
+  let filas = prox.filter(e => !st.estado || e.estado === st.estado);
+  const orden = { vencido: 0, pronto: 1, sinf: 2, bien: 3 };
+  if (!filas.length) { $('main').innerHTML = vistaBtns() + `<div class="empty">No hay nada con estos filtros.</div>`; return; }
+  const fila = (e, conPersona) => `<tr>${conPersona ? `<td>${esc(ns.get(e.pkey) || e.persona)}</td>` : ''}<td>${esc(e.tipo)}${e.tipo !== e.prenda ? `<div class="orig">${esc(e.prenda)}</div>` : ''}</td>
+    <td>${esc(e.talle || '–')}</td><td class="n">${fmt(e.cantidad)}</td><td class="f">${esc(verFecha(e.fecha) || '–')}</td><td class="f">${esc(verFecha(e.vence) || '–')}</td><td>${estadoTag(e)}</td>
+    <td class="orig">${origenTxt(e)}${e.foto ? ` <button class="btn sm noprint" data-foto="${esc(e.rid)}">Foto</button>` : ''}</td></tr>`;
+  const cab = conPersona => `<thead><tr>${conPersona ? '<th>Persona</th>' : ''}<th>Qué</th><th>Talle</th><th class="n">Cant.</th><th>Última entrega</th><th>Toca de nuevo</th><th>Estado</th><th>De dónde</th></tr></thead>`;
+  let cuerpo;
+  if (st.vista === 'persona') {
+    const grupos = new Map();
+    for (const e of filas) { if (!grupos.has(e.pkey)) grupos.set(e.pkey, []); grupos.get(e.pkey).push(e); }
+    cuerpo = `<table>${cab(false)}<tbody>${[...grupos].sort((a, b) => (ns.get(a[0]) || '').localeCompare(ns.get(b[0]) || '', 'es')).map(([k, es]) =>
+      `<tr class="grupo"><td colspan="7">👷 ${esc(ns.get(k))}</td></tr>` + es.sort((a, b) => orden[a.estado] - orden[b.estado] || (a.vence || '').localeCompare(b.vence || '')).map(e => fila(e, false)).join('')).join('')}</tbody></table>`;
+  } else {
+    filas = filas.sort((a, b) => (a.vence || '9').localeCompare(b.vence || '9') || (ns.get(a.pkey) || '').localeCompare(ns.get(b.pkey) || '', 'es'));
+    cuerpo = `<table>${cab(true)}<tbody>${filas.map(e => fila(e, true)).join('')}</tbody></table>`;
+  }
+  $('main').innerHTML = vistaBtns() + `<p class="note noprint">Por cada persona y cada cosa vale la última entrega (cuándo y cuánto se le dio). Toca de nuevo a los ${MESES} meses.${st.estado ? ` Mostrando solo “${ETQ[st.estado]}”: tocá el cuadro de nuevo para ver todo.` : ''}</p>
+    <div class="box"><div class="tbl-wrap">${cuerpo}</div></div>`;
+}
+const vistaBtns = () => `<div class="vista">Ordenar: <button class="btn sm${st.vista === 'fecha' ? ' act' : ''}" data-vista="fecha">Por fecha</button><button class="btn sm${st.vista === 'persona' ? ' act' : ''}" data-vista="persona">Por persona</button></div>`;
+
+function renderEntregas(lista) {
+  if (!lista.length) { $('main').innerHTML = `<div class="empty">No hay entregas con estos filtros.</div>`; return; }
+  const filas = [...lista].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.creado - a.creado || a.persona.localeCompare(b.persona, 'es'));
+  $('main').innerHTML = `<p class="note">Todo lo entregado, de lo más nuevo a lo más viejo. Lo cargado con planilla o a mano se corrige acá mismo; lo de los remitos se corrige en Materiales por obra.</p>
+    <div class="box"><div class="tbl-wrap"><table class="ent"><thead><tr><th>Fecha</th><th>Persona</th><th>Qué se entregó</th><th>Talle</th><th class="n">Cant.</th><th>De dónde</th><th></th></tr></thead><tbody>
+    ${filas.map(e => e.editable ? `<tr data-r="${esc(e.rid)}" data-f="${esc(e.fk)}">
+        <td><input type="date" data-campo="fecha" value="${esc(e.fecha)}"></td><td><input data-campo="persona" list="dlPersonas" value="${esc(e.persona)}"></td>
+        <td><input data-campo="prenda" list="dlPrendas" value="${esc(e.prenda)}"></td><td><input data-campo="talle" value="${esc(e.talle)}" style="width:70px"></td>
+        <td class="n"><input class="num" data-campo="cantidad" inputmode="decimal" value="${fmt(e.cantidad)}"></td>
+        <td class="orig">${origenTxt(e)}</td><td style="white-space:nowrap">${e.foto ? `<button class="btn sm" data-foto="${esc(e.rid)}">Foto</button> ` : ''}<button class="btn sm" data-borrar title="Borrar esta entrega">🗑️</button></td></tr>`
+      : `<tr><td class="f">${esc(verFecha(e.fecha) || '–')}</td><td>${esc(e.persona)}</td><td>${esc(e.prenda)}</td><td>–</td><td class="n">${fmt(e.cantidad)}</td>
+        <td class="orig">${origenTxt(e)}</td><td>${e.foto ? `<button class="btn sm" data-foto="${esc(e.rid)}">Foto</button>` : ''}</td></tr>`).join('')}
+    </tbody></table></div></div>`;
+}
+
+/* ---------- fotos ---------- */
+async function cargarFoto(id) {
+  if (DEMO) return demoFoto(id);
+  const ya = st.fotos.get(id); if (ya && ya !== 'error') return ya;
+  try {
+    const v = (await st.room.child('imagenes').child(id).once('value')).val();
+    if (typeof v !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(v)) throw new Error();
+    st.fotos.set(id, 'data:image/jpeg;base64,' + v);
+  } catch { st.fotos.set(id, 'error'); }
+  return st.fotos.get(id);
+}
+async function verFoto(id) {
+  const src = await cargarFoto(id);
+  if (!src || src === 'error') { alert('No se pudo cargar la foto.'); return; }
+  $('fotoImg').src = src; $('fotoImg').classList.remove('zoom'); $('fotoDlg').showModal();
+}
+$('fotoCerrar').onclick = () => $('fotoDlg').close();
+$('fotoZoom').onclick = () => $('fotoImg').classList.toggle('zoom');
+
+async function fotoJpeg(file, lado, calidad) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = new Image(); im.src = url; await im.decode();
+    const e = Math.min(1, lado / Math.max(im.naturalWidth, im.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * e)); c.height = Math.max(1, Math.round(im.naturalHeight * e));
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', calidad).split(',')[1];
+  } catch { throw new Error('No se pudo abrir esa imagen. Probá con una foto JPG o PNG.'); }
+  finally { URL.revokeObjectURL(url); }
+}
+
+/* ---------- leer la planilla con Gemini (las mismas claves de Control de remitos) ---------- */
+async function clavesGemini() {
+  const leer = cfg => Object.entries(cfg?.keys || {}).filter(([k, v]) => /^k\d+$/.test(k) && v?.value).sort((a, b) => a[0].slice(1) - b[0].slice(1)).map(([, v]) => v);
+  if (localStorage.getItem('control_remitos_share_keys_v1') !== '0') return leer((await st.room.child('config').once('value')).val());
+  try { const l = leer(JSON.parse(localStorage.getItem('control_remitos_gemini_keys_v1'))); if (l.length) return l; } catch {}
+  const una = localStorage.getItem('control_remitos_gemini_key_v1');
+  return una ? [{ value: una }] : [];
+}
+const PROMPT = `Transcribí esta planilla de entrega de ropa de trabajo y elementos de protección personal (EPP) de una empresa de obras eléctricas.
+Devolvé una fila por cada cosa entregada a cada persona:
+- persona: apellido y nombre tal como figura.
+- prenda: qué se entregó (por ejemplo pantalón, camisa, campera, botines, botas, casco, guantes, anteojos, protector auditivo, chaleco, arnés), con la marca o el detalle si figura.
+- talle: si figura; si no, vacío.
+- cantidad: el número entregado; si no figura, 1.
+- fecha: fecha de esa entrega en formato dd/mm/aaaa; si solo hay una fecha general en la planilla, usala en todas las filas; si no hay, vacío.
+- nota: algo escrito a mano que aclare la entrega (por ejemplo "usado", "canje"); si no hay, vacío.
+Si la planilla es de una sola persona, repetí la persona en cada fila. Si es una tabla con una columna por prenda, cada tilde o cantidad en la fila de una persona es una entrega de esa prenda.
+Poné en fecha_general la fecha general de la planilla si la hay.
+No inventes datos: lo que no se lea, dejalo vacío o poné [ilegible]. No transcribas DNI, CUIL, teléfonos, direcciones ni firmas.`;
+const SCHEMA = { type: 'OBJECT', properties: {
+  fecha_general: { type: 'STRING' },
+  filas: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+    persona: { type: 'STRING' }, prenda: { type: 'STRING' }, talle: { type: 'STRING' }, cantidad: { type: 'STRING' }, fecha: { type: 'STRING' }, nota: { type: 'STRING' }
+  }, required: ['persona', 'prenda', 'cantidad', 'fecha'] } }
+}, required: ['filas'] };
+async function leerPlanilla(base64) {
+  if (DEMO) { await new Promise(r => setTimeout(r, 400)); return demoLectura(); }
+  const claves = await clavesGemini();
+  if (!claves.length) throw new Error('No hay claves de Gemini configuradas en Control de remitos.');
+  for (const k of claves) {
+    if (k.until > Date.now()) continue;
+    try {
+      const datos = geminiTranscriptionData(await requestGeminiTranscription({ key: k.value, base64, modelId: '', prompt: PROMPT, responseSchema: SCHEMA }));
+      if (!Array.isArray(datos?.filas)) throw new Error('Gemini no devolvió una lista de filas.');
+      return datos;
+    } catch (e) { if (!(e instanceof GeminiQuotaError)) throw e; }
+  }
+  throw new Error('Las claves de Gemini están en pausa o agotadas por hoy.');
+}
+
+/* ---------- cargar (foto de planilla o a mano) ---------- */
+const cg = { turno: 0, jpeg: '', nombre: '' };
+const filaHtml = (f = {}) => `<div class="fila">
+  <span data-lbl="Persona"><input data-c="persona" list="dlPersonas" value="${esc(f.persona)}" placeholder="Apellido y nombre"></span>
+  <span data-lbl="Qué se entregó"><input data-c="prenda" list="dlPrendas" value="${esc(f.prenda)}" placeholder="ej. Botines"></span>
+  <span data-lbl="Talle"><input data-c="talle" value="${esc(f.talle)}"></span>
+  <span data-lbl="Cant."><input class="num" data-c="cantidad" inputmode="decimal" value="${esc(f.cantidad ?? '1')}"></span>
+  <span data-lbl="Fecha"><input type="date" data-c="fecha" value="${esc(f.fecha)}"></span>
+  <button type="button" class="x" data-quitar title="Quitar fila">✕</button></div>`;
+function abrirCarga({ foto = '', titulo = 'Cargar a mano' } = {}) {
+  cg.turno++;
+  $('cgTit').textContent = titulo;
+  $('cgEstado').innerHTML = '';
+  $('cgFecha').value = foto ? '' : hoyIso();
+  $('cgFilas').innerHTML = foto ? '' : filaHtml({ cantidad: '1' });
+  $('cgCaja').classList.toggle('con-foto', !!foto); $('cgFoto').hidden = !foto;
+  $('cgFoto').innerHTML = foto ? `<img src="data:image/jpeg;base64,${foto}" alt="Foto de la planilla" title="Tocá para agrandar">` : '';
+  $('cgGuardar').disabled = false;
+  if (!$('cgDlg').open) $('cgDlg').showModal();
+  if (!foto) $('cgFilas').querySelector('input').focus();
+}
+$('manoBtn').onclick = () => { cg.jpeg = ''; abrirCarga(); };
+$('subirBtn').onclick = () => { $('cgFile').value = ''; $('cgFile').click(); };
+$('cgFile').addEventListener('change', async () => {
+  const file = $('cgFile').files[0]; if (!file) return;
+  if (!DEMO && !st.room) { alert('Falta conectar la sincronización del planificador.'); return; }
+  let chica;
+  try { chica = await fotoJpeg(file, 1250, .72); } catch (e) { alert(e.message); return; }
+  cg.jpeg = chica; cg.nombre = file.name;
+  abrirCarga({ foto: chica, titulo: 'Planilla de entrega' });
+  const turno = cg.turno;
+  $('cgEstado').innerHTML = '<div class="aviso">Leyendo la planilla… puede tardar un minuto.</div>';
+  $('cgGuardar').disabled = true;
+  try {
+    const datos = await leerPlanilla(await fotoJpeg(file, 1600, .89));
+    if (turno !== cg.turno) return;
+    const general = leerFecha(datos.fecha_general);
+    $('cgFecha').value = general;
+    const filas = datos.filas.filter(f => text(f.persona) || text(f.prenda)).map(f => ({ persona: text(f.persona), prenda: [text(f.prenda), text(f.nota)].filter(Boolean).join(' · '),
+      talle: text(f.talle), cantidad: num(f.cantidad) ?? 1, fecha: leerFecha(f.fecha) }));
+    $('cgFilas').innerHTML = filas.map(filaHtml).join('') || filaHtml({ cantidad: '1' });
+    const sinFecha = filas.some(f => !f.fecha) && !general;
+    $('cgEstado').innerHTML = `<div class="aviso">Leí ${filas.length} ${filas.length === 1 ? 'entrega' : 'entregas'}. Comparalas con la foto y corregí lo que esté mal antes de guardar.${sinFecha ? ' <b>Falta la fecha en algunas filas:</b> ponela arriba o en cada fila.' : ''}</div>`;
+  } catch (e) {
+    if (turno !== cg.turno) return;
+    $('cgEstado').innerHTML = `<div class="aviso mal">${esc(e.message || 'No se pudo leer la planilla.')} Podés cargarla a mano mirando la foto.</div>`;
+    if (!$('cgFilas').children.length) $('cgFilas').innerHTML = filaHtml({ cantidad: '1' });
+  }
+  $('cgGuardar').disabled = false;
+});
+$('cgCerrar').onclick = () => $('cgDlg').close();
+$('cgDlg').addEventListener('close', () => { cg.turno++; cg.jpeg = ''; });
+$('cgFoto').onclick = e => { if (e.target.tagName === 'IMG') e.target.classList.toggle('zoom'); };
+$('cgMas').onclick = () => {
+  const ult = [...$('cgFilas').querySelectorAll('.fila')].pop();
+  const persona = ult?.querySelector('[data-c=persona]').value || '', fecha = ult?.querySelector('[data-c=fecha]').value || '';
+  $('cgFilas').insertAdjacentHTML('beforeend', filaHtml({ persona, fecha, cantidad: '1' }));
+  $('cgFilas').lastElementChild.querySelector(persona ? '[data-c=prenda]' : 'input').focus();
+};
+$('cgFilas').addEventListener('click', e => { if (e.target.closest('[data-quitar]')) e.target.closest('.fila').remove(); });
+$('cgForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const general = $('cgFecha').value, filas = {}, errores = [];
+  [...$('cgFilas').querySelectorAll('.fila')].forEach((el, i) => {
+    const v = c => el.querySelector(`[data-c=${c}]`).value.trim();
+    const persona = v('persona'), prenda = v('prenda');
+    if (!persona && !prenda) return;
+    const fecha = v('fecha') || general, cantidad = v('cantidad') ? num(v('cantidad')) : 1;
+    if (!persona || !prenda) errores.push(`Fila ${i + 1}: falta ${!persona ? 'la persona' : 'qué se entregó'}.`);
+    else if (!fecha) errores.push(`Fila ${i + 1}: falta la fecha.`);
+    else if (!(cantidad > 0)) errores.push(`Fila ${i + 1}: la cantidad tiene que ser un número.`);
+    else filas['f' + crypto.randomUUID()] = { persona, prenda, talle: v('talle'), cantidad, fecha };
+  });
+  if (errores.length) { $('cgEstado').innerHTML = `<div class="aviso mal">${errores.map(esc).join('<br>')}</div>`; return; }
+  if (!Object.keys(filas).length) { $('cgEstado').innerHTML = '<div class="aviso mal">No hay nada para guardar.</div>'; return; }
+  const id = 'epp-' + crypto.randomUUID();
+  const upd = { [`remitos/${id}`]: { tipo: 'ropa_epp', creado: Date.now(), foto: !!cg.jpeg, ...(cg.jpeg && { nombre_archivo: cg.nombre.slice(0, 120) }), filas } };
+  if (cg.jpeg) upd[`imagenes/${id}`] = cg.jpeg;
+  $('cgGuardar').disabled = true; $('cgGuardar').textContent = 'Guardando…';
+  try { await escribir(upd); $('cgDlg').close(); st.tab = 'entregas'; render(); }
+  catch (err) { $('cgEstado').innerHTML = `<div class="aviso mal">${esc(err.message || 'No se pudo guardar.')}</div>`; }
+  finally { $('cgGuardar').disabled = false; $('cgGuardar').textContent = 'Guardar'; }
+});
+
+/* ---------- corregir y borrar ---------- */
+$('main').addEventListener('change', async e => {
+  const t = e.target, tr = t.closest('tr[data-f]'); if (!tr || !t.dataset.campo) return;
+  let v = t.value.trim();
+  if (t.dataset.campo === 'cantidad') { v = num(v); if (!(v > 0)) { alert('La cantidad tiene que ser un número.'); render(); return; } }
+  if ((t.dataset.campo === 'persona' || t.dataset.campo === 'prenda' || t.dataset.campo === 'fecha') && !v) { alert('Ese dato no puede quedar vacío.'); render(); return; }
+  try { await escribir({ [`remitos/${tr.dataset.r}/filas/${tr.dataset.f}/${t.dataset.campo}`]: v }); }
+  catch (err) { alert(err.message || 'No se pudo guardar el cambio.'); }
+});
+$('main').addEventListener('click', async e => {
+  const t = e.target;
+  const vis = t.closest('[data-vista]'); if (vis) { st.vista = vis.dataset.vista; render(); return; }
+  const fo = t.closest('[data-foto]'); if (fo) return verFoto(fo.dataset.foto);
+  if (t.closest('[data-borrar]')) {
+    const tr = t.closest('tr'), rid = tr.dataset.r, fk = tr.dataset.f;
+    const e0 = entregas().find(x => x.rid === rid && x.fk === fk); if (!e0) return;
+    if (!confirm(`¿Borrar la entrega de ${e0.prenda} a ${e0.persona} del ${verFecha(e0.fecha)}?`)) return;
+    const quedan = Object.keys(st.values[rid]?.filas || {}).filter(k => k !== fk && st.values[rid].filas[k]).length;
+    // Si era la última fila de esa planilla, se borra también la foto.
+    const upd = quedan ? { [`remitos/${rid}/filas/${fk}`]: null } : { [`remitos/${rid}`]: null, [`imagenes/${rid}`]: null };
+    try { await escribir(upd); } catch (err) { alert(err.message || 'No se pudo borrar.'); }
+  }
+});
+$('cards').onclick = e => { const b = e.target.closest('[data-estado]'); if (!b) return; st.estado = st.estado === b.dataset.estado ? '' : b.dataset.estado; st.tab = 'informe'; render(); };
+$('tabs').onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) { st.tab = b.dataset.tab; render(); } };
+for (const id of ['fPersona', 'fRemitos']) $(id).addEventListener('change', render);
+$('fBuscar').addEventListener('input', render);
+$('fLimpiar').onclick = () => { $('fPersona').value = ''; $('fBuscar').value = ''; $('fRemitos').checked = false; st.estado = ''; render(); };
+
+/* ---------- informe impreso y Excel ---------- */
+$('printBtn').onclick = () => {
+  const p = $('fPersona'), quien = p.value ? p.options[p.selectedIndex].text : 'Todo el personal';
+  $('printHead').innerHTML = `<h1>Ropa de trabajo y EPP: próximas entregas</h1><div>${esc(quien)}${st.estado ? ' · ' + esc(ETQ[st.estado]) : ''} · generado el ${new Date().toLocaleDateString('es-AR')}</div><div>Toca entregar de nuevo a los ${MESES} meses de la última entrega de cada cosa.</div>`;
+  st.tab = 'informe'; render();
+  setTimeout(() => window.print(), 50);
+};
+$('csvBtn').onclick = () => {
+  const lista = filtrar(entregas()), ns = nombres(entregas());
+  const q = c => `"${String(c ?? '').replace(/"/g, '""')}"`;
+  const lineas = [['Persona', 'Qué', 'Detalle', 'Talle', 'Última entrega', 'Toca de nuevo', 'Estado', 'De dónde'].join(';')];
+  for (const e of proximas(lista).sort((a, b) => (a.vence || '9').localeCompare(b.vence || '9')))
+    lineas.push([ns.get(e.pkey), e.tipo, e.prenda, e.talle, verFecha(e.fecha), verFecha(e.vence), ETQ[e.estado], e.origen === 'remito' ? 'Remito ' + e.remito : e.origen === 'planilla' ? 'Planilla' : 'A mano'].map(q).join(';'));
+  lineas.push('', 'Todas las entregas', ['Fecha', 'Persona', 'Qué se entregó', 'Talle', 'Cantidad', 'De dónde'].join(';'));
+  for (const e of [...lista].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')))
+    lineas.push([verFecha(e.fecha), e.persona, e.prenda, e.talle, fmt(e.cantidad), e.origen === 'remito' ? 'Remito ' + e.remito : e.origen === 'planilla' ? 'Planilla' : 'A mano'].map(q).join(';'));
+  const blob = new Blob(['﻿' + lineas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `ropa-y-epp-${hoyIso()}.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+
+/* ---------- datos de ejemplo (?demo) ---------- */
+function demoFoto() {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="380"><rect width="100%" height="100%" fill="#fffdf6"/><text x="30" y="50" font-size="22" font-weight="bold">PLANILLA DE ENTREGA DE ROPA Y EPP</text><text x="30" y="90" font-size="16">Fecha: 10/12/2026</text>${['Gómez Juan · Pantalón · 44 · 2', 'Gómez Juan · Camisa · L · 2', 'Gómez Juan · Botines · 42 · 1', 'Ruiz Ana · Casco · – · 1'].map((t, i) => `<text x="30" y="${140 + i * 40}" font-size="17">${t}</text>`).join('')}</svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+function demoLectura() {
+  return { fecha_general: '10/12/2026', filas: [
+    { persona: 'Gómez Juan', prenda: 'Pantalón grafa', talle: '44', cantidad: '2', fecha: '', nota: '' },
+    { persona: 'Gómez Juan', prenda: 'Camisa grafa', talle: 'L', cantidad: '2', fecha: '', nota: '' },
+    { persona: 'Gómez Juan', prenda: 'Botines de seguridad', talle: '42', cantidad: '1', fecha: '', nota: '' },
+    { persona: 'Ruiz Ana', prenda: 'Casco', talle: '', cantidad: '1', fecha: '', nota: 'usado' }] };
+}
+function demoGuardar(upd) {
+  for (const [ruta, v] of Object.entries(upd)) {
+    const p = ruta.split('/');
+    if (p[0] !== 'remitos') continue;
+    if (p.length === 2) { if (v === null) delete st.values[p[1]]; else st.values[p[1]] = structuredClone(v); }
+    else if (p.length === 4) { if (v === null) delete st.values[p[1]].filas[p[3]]; }
+    else if (p.length === 5) st.values[p[1]].filas[p[3]][p[4]] = v;
+  }
+}
+function cargarDemo() {
+  const hace = m => { const d = new Date(); d.setMonth(d.getMonth() - m); return d.toISOString().slice(0, 10); };
+  const F = (persona, prenda, talle, cantidad, fecha) => ({ persona, prenda, talle, cantidad, fecha });
+  st.values = {
+    'epp-a': { tipo: 'ropa_epp', creado: 1, foto: true, filas: {
+      f1: F('Pérez Carlos', 'Pantalón grafa', '44', 2, hace(7)), f2: F('Pérez Carlos', 'Camisa grafa', 'L', 2, hace(7)),
+      f3: F('Pérez Carlos', 'Botines de seguridad', '41', 1, hace(5.5)), f4: F('López Marta', 'Casco blanco', '', 1, hace(2)) } },
+    'epp-b': { tipo: 'ropa_epp', creado: 2, foto: false, filas: { f1: F('López Marta', 'Guantes vaqueta', '', 2, hace(6.2)), f2: F('Pérez Carlos', 'Pantalón grafa', '44', 2, hace(1)) } },
+    r1: { version: 1, numero_remito: '000340', fecha: verFecha(hace(4)), persona: 'Díaz Jorge', obra_o_vehiculo: 'A cargo', lines: {
+      l1: { order: 0, descripcion: 'Arnés completo Delta Plus', cantidad: '1', rubro: 'epp_sujecion' },
+      l2: { order: 1, descripcion: 'Soga de vida x 10 m', cantidad: '1', rubro: 'epp_sujecion' },
+      l3: { order: 2, descripcion: 'Bota de goma N° 42', cantidad: '1', rubro: 'epp_sujecion', cantidad_devuelta: '1', devolucion_marcada: true } } }
+  };
+  st.ready = true;
+}
+
+$('mesesTxt').textContent = MESES;
+if (DEMO) { cargarDemo(); render(); }
+else {
+  connect(); render();
+  setInterval(() => { const before = st.conn; connect(); if (before !== st.conn) render(); }, 3000);
+}
+</script>
+</body>
+</html>
