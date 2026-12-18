@@ -148,7 +148,7 @@ tr.nueva td{background:#F3F8F6}
   .print-head h1{font-size:17px;margin:0 0 2px}
   .print-head div{font-size:11.5px;color:#444}
   .box{border-color:#bbb}
-  .wrap{padding:0;max-width:none}
+  .wrap{padding:12mm;max-width:none}
   tr.doble td,.cruz td.doble,.tag{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.con-doc .wrap,body.con-doc dialog{display:none!important}
   body.con-doc .doc{display:block}
@@ -167,9 +167,13 @@ tr.nueva td{background:#F3F8F6}
 .inf-alcance{font-size:12.5px;color:var(--ink-soft);margin:2px 0 6px}
 /* ---------- documento impreso ---------- */
 .doc{display:none;font-family:Arial,Helvetica,sans-serif;color:#000;font-size:11px;line-height:1.35}
-@page{size:A4 portrait;margin:12mm 12mm 15mm;
-  @bottom-left{content:"RPM Construcciones · Ropa de trabajo y EPP";font:8.5px Arial,sans-serif;color:#555}
-  @bottom-right{content:"Página " counter(page) " de " counter(pages);font:8.5px Arial,sans-serif;color:#555}}
+/* Margen de página 0: así el navegador no pone fecha, hora, título ni dirección en los bordes.
+   El margen lo dan el relleno a los costados y las filas vacías de arriba y abajo, que se repiten en cada hoja. */
+@page{size:A4 portrait;margin:0}
+.doc{padding:0 12mm}
+.d-pag{width:100%;border-collapse:collapse}
+.d-pag>thead>tr>td,.d-pag>tfoot>tr>td,.d-pag>tbody>tr>td{padding:0;border:0}
+.d-esp{height:12mm}
 .doc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .doc td,.doc th{font-family:Arial,Helvetica,sans-serif}
 .d-memb{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:2.5px solid #1F3B82;padding-bottom:7px;margin-bottom:12px}
@@ -1008,7 +1012,8 @@ $('infForm').addEventListener('submit', e => {
   if (!sel.length) { $('infAviso').innerHTML = '<div class="aviso mal">Elegí al menos una cosa.</div>'; return; }
   st.infSel = sel;
   const tipo = $('infForm').infTipo.value;
-  $('doc').innerHTML = tipo === 'repo' ? docReposicion(sel, $('infPronto').checked, $('infSinReg').checked) : docEstado(sel);
+  const cuerpo = tipo === 'repo' ? docReposicion(sel, $('infPronto').checked, $('infSinReg').checked) : docEstado(sel);
+  $('doc').innerHTML = `<table class="d-pag"><thead><tr><td><div class="d-esp"></div></td></tr></thead><tfoot><tr><td><div class="d-esp"></div></td></tr></tfoot><tbody><tr><td>${cuerpo}</td></tr></tbody></table>`;
   $('infDlg').close();
   document.body.classList.add('con-doc');
   imprimirCuandoCargue($('doc'));
@@ -1077,7 +1082,7 @@ function situacion(e) {
 }
 const membrete = () => `<div class="d-memb"><img src="logo-rpm.png" alt="RPM Construcciones"><div class="d-memb-txt"><b>Ropa de trabajo y EPP</b>Control de entregas al personal<br>Emitido el ${hoyTxt()}</div></div>`;
 const datosDoc = filas => `<table class="d-datos"><tbody>${filas.map(([k, v]) => `<tr><td class="k">${k}</td><td>${v}</td></tr>`).join('')}</tbody></table>`;
-const firmas = () => '<div class="d-firmas"><div>Elaboró<br>Firma y aclaración</div><div>Revisó<br>Firma y aclaración</div></div>';
+const firmas = () => '<div class="d-firmas"><div>Entregó<br>Firma y aclaración</div><div>Revisó<br>Firma y aclaración</div></div>';
 function baseInforme(sel) {
   const todas = entregas(), ns = nombres(todas), p = $('fPersona').value;
   const lista = todas.filter(e => (!p || e.pkey === p) && verBaja(e, p));
@@ -1110,7 +1115,7 @@ function docReposicion(sel, conPronto, conSinReg) {
     datosDoc([['Fecha de emisión', hoyTxt()], ['Alcance', esc(quienTxt())], ['Elementos', esc(sel.join(', '))], ['Criterio', criterio]]) +
     (filas.length ? `<div class="d-sec">Detalle por persona</div><table class="d-tab"><thead><tr><th class="c">N°</th><th>Apellido y nombre</th><th>Elemento</th><th class="c">Talle</th><th>Última entrega</th><th>Vencía el</th><th>Situación</th></tr></thead>${cuerpo}</table>`
       : '<p>Con estos datos, nadie necesita reposición de los elementos elegidos.</p>') +
-    `<p class="d-nota">Datos tomados de las planillas de entrega firmadas por el personal y cargadas en el planificador. El talle es el de la última entrega.</p>` + firmas();
+    `<p class="d-nota">Datos tomados de las planillas de entrega firmadas por el personal. El talle es el de la última entrega.</p>` + firmas();
 }
 function docEstado(sel) {
   const { ns, prox } = baseInforme(sel);
@@ -1125,7 +1130,7 @@ function docEstado(sel) {
     datosDoc([['Fecha de emisión', hoyTxt()], ['Alcance', esc(quienTxt())], ['Elementos', esc(sel.join(', '))], ['Criterio', `Próxima entrega a los ${MESES} meses de la última entrega de cada elemento.`],
       ['Resumen', `Personas: <b>${grupos.length}</b> · Vencidas: <b>${cuenta('vencido')}</b> · Vencen en ${PRONTO} días: <b>${cuenta('pronto')}</b> · Al día: <b>${cuenta('bien')}</b>${cuenta('sinf') ? ` · Sin fecha: <b>${cuenta('sinf')}</b>` : ''}`]]) +
     (prox.length ? `<div class="d-sec">Detalle por persona</div><table class="d-tab"><thead><tr><th class="c">N°</th><th>Apellido y nombre</th><th>Elemento</th><th class="c">Talle</th><th class="c">Cant.</th><th>Última entrega</th><th>Próxima entrega</th><th>Situación</th></tr></thead>${cuerpo}</table>` : '<p>No hay entregas registradas de los elementos elegidos.</p>') +
-    `<p class="d-nota">${hayDoble ? '(*) Más de una unidad del mismo elemento entregada el mismo día. ' : ''}Datos tomados de las planillas de entrega firmadas por el personal y cargadas en el planificador.</p>` + firmas();
+    `<p class="d-nota">${hayDoble ? '(*) Más de una unidad del mismo elemento entregada el mismo día. ' : ''}Datos tomados de las planillas de entrega firmadas por el personal.</p>` + firmas();
 }
 $('csvBtn').onclick = () => {
   const lista = filtrar(entregas()), ns = nombres(entregas());

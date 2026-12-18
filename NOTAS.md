@@ -120,3 +120,9 @@ La página publicada es `index.html` (GitHub Pages).
 - Franco: "falta el membrete en el informe". Causa: se abría la impresión a los 150 ms, antes de que cargara `logo-rpm.png`. Ahora el logo se precarga al abrir la página y se espera a que esté cargado (máx. 4 s) antes de imprimir (`imprimirCuandoCargue`).
 - Si se imprime con Ctrl+P (sin el botón 🖨️ Informe), la hoja también lleva el membrete (`beforeprint` llena `#printHead`).
 
+
+## v35 (18/12/2026, publicada): pie del informe
+- Pedido de Franco: la nota del pie dice "Datos tomados de las planillas de entrega firmadas por el personal." (sin "y cargadas en el planificador"). Firmas: **Entregó** y Revisó (antes Elaboró y Revisó). En los dos informes.
+
+- Pedido de Franco: que en los bordes de la hoja no salgan la fecha y hora ni otra vez "Ropa de trabajo y EPP" (los pone el navegador). Ahora `@page{margin:0}` (el navegador no pone nada) y el margen lo dan el relleno de `.doc` y una tabla `.d-pag` con filas vacías arriba y abajo que se repiten en cada hoja. Se sacó el pie propio "Página X de Y" (necesitaba margen de página). Probado en PDF con datos reales: 1 hoja (reposición) y 9 hojas (estado).
+
