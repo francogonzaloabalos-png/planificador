@@ -264,11 +264,13 @@ async function escribir(upd) {
 
 /* ---------- qué es cada cosa ---------- */
 const TIPOS = [
-  [/PANTAL/, 'Pantalón'], [/CAMISA/, 'Camisa'], [/CAMPERA|PARKA/, 'Campera'], [/BUZO/, 'Buzo'], [/POLAR/, 'Polar'],
+  // Lo más puntual va primero: "Mentonera p/ casco" no es un casco y "Pantalón p/ lluvia" no es un pantalón.
+  [/MENTONERA/, 'Mentonera'], [/LLUVIA|\bCAPA\b|PILOTO/, 'Ropa de lluvia'],
+  [/PANTAL/, 'Pantalón'], [/CAMISA/, 'Camisa'], [/CAMPER|PARKA/, 'Campera'], [/BUZO/, 'Buzo'], [/POLAR/, 'Polar'],
   [/REMERA/, 'Remera'], [/CHOMBA/, 'Chomba'], [/MAMELUCO|OVEROL|ENTERITO/, 'Mameluco'], [/BOTIN/, 'Botines'],
-  [/BOTA/, 'Botas'], [/ZAPAT/, 'Zapatos'], [/CASCO/, 'Casco'], [/GUANTE/, 'Guantes'], [/ANTEOJ|GAFA|LENTE/, 'Anteojos'],
-  [/AUDITIV|TAPON|OREJER/, 'Protector auditivo'], [/CHALECO/, 'Chaleco'], [/FAJA/, 'Faja'], [/ARNE/, 'Arnés'],
-  [/CABO DE VIDA|COLA DE AMARRE|COLA DE AVORRE/, 'Cabo de vida'], [/CAPA|IMPERMEAB|PILOTO|LLUVIA/, 'Ropa de lluvia'],
+  [/BOTA/, 'Botas'], [/ZAPAT/, 'Zapatos'], [/CASCO/, 'Casco'], [/GUANTE/, 'Guantes'], [/ANTEOJ|GAFA|LENTE|ANTIPARR|OCULAR/, 'Anteojos'],
+  [/AUDITIV|TAPON|OREJER/, 'Protector auditivo'], [/CHALECO/, 'Chaleco'], [/FAJA|LUMBAR/, 'Faja'], [/ARNE/, 'Arnés'],
+  [/CABO DE VIDA|COLA DE AMARRE|COLA DE AVORRE/, 'Cabo de vida'], [/IMPERMEAB/, 'Ropa de lluvia'],
   [/GORR/, 'Gorro'], [/BARBIJO|MASCAR|RESPIRAD|SOLDAR/, 'Barbijo / máscara'], [/DELANTAL/, 'Delantal'], [/PROTECTOR SOLAR/, 'Protector solar']
 ];
 function tipoDe(prenda) {
