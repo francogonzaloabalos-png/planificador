@@ -287,6 +287,17 @@ table.data tbody tr:hover{background:var(--line-soft);cursor:pointer;}
 .nav button[data-view="log"].active,.nav button[data-view="notas"].active{box-shadow:inset 0 0 0 3px #fff;}
 .nav button[data-view="notas"] .badge{margin-left:auto;}
 .nav button[data-view="notas"] .nav-label{white-space:normal;line-height:1.25;}
+/* Notas: resaltar texto con colores */
+.mk{border-radius:3px;padding:0 1px;-webkit-box-decoration-break:clone;box-decoration-break:clone;}
+.mk-am{background:#FFE94D;}.mk-ve{background:#A8EBA0;}.mk-ce{background:#A6DCFF;}.mk-ro{background:#FFB8D9;}.mk-na{background:#FFC58A;}
+.mk-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.mk-bar .mk-btn{width:28px;height:28px;border-radius:50%;border:2px solid rgba(0,0,0,.18);cursor:pointer;padding:0;flex:none;}
+.mk-bar .mk-btn:hover{transform:scale(1.12);}
+.mk-bar .mk-quitar{width:auto;height:28px;border-radius:14px;padding:0 10px;background:#fff;font-size:12px;}
+.mk-bar .mk-lbl{font-size:12px;color:var(--ink-soft);}
+#mkFlot{position:fixed;z-index:60;background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:6px 10px;display:none;}
+#mkFlot.show{display:flex;}
+.note-prev{border:1px dashed var(--line);border-radius:var(--radius);padding:8px 10px;white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.55;max-height:160px;overflow:auto;}
 /* grupos del menú */
 .nav-grupo{display:flex;flex-direction:column;gap:4px;}
 .nav-grupo + .nav-grupo{margin-top:6px;}
@@ -784,7 +795,7 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
     </nav>
     <div class="sync-status" id="syncStatus"><span class="sync-dot" id="syncDot"></span><span id="syncText">Sincronización no configurada</span></div>
     <!-- Cambiar este número en cada subida -->
-    <div class="app-version-row"><div class="app-version" data-corta="v25">Versión 25 · 17/12/2026</div><button type="button" class="upd-btn" id="updateBtn" title="Buscar una versión nueva" aria-label="Buscar actualización">🔄<span class="upd-txt"> Actualizar</span></button></div>
+    <div class="app-version-row"><div class="app-version" data-corta="v26">Versión 26 · 17/12/2026</div><button type="button" class="upd-btn" id="updateBtn" title="Buscar una versión nueva" aria-label="Buscar actualización">🔄<span class="upd-txt"> Actualizar</span></button></div>
     <div class="sidebar-foot" style="flex-wrap:wrap;">
       <button id="prefBtn" style="width:100%;margin-bottom:6px;">🎨 Personalizar</button>
       <button id="syncBtn" style="width:100%;margin-bottom:6px;">⚙ Sincronización</button>
@@ -1008,7 +1019,8 @@ html[data-theme="dark"] .plant-order-item.is-extra,html[data-theme="dark"] .plan
     <div class="mtitle"><span id="noteModalTitle">Nueva nota</span><button id="noteClose" type="button">&times;</button></div>
     <div class="mbody">
       <div class="field"><label>Fecha</label><input type="date" id="n_date"></div>
-      <div class="field"><label>Nota (texto libre)</label><textarea id="n_text" rows="10" placeholder="Escribí notas, observaciones, pendientes o novedades del día..."></textarea></div>
+      <div class="field"><label>Nota (texto libre)</label><div class="mk-bar" id="noteMkBar" style="margin-bottom:6px;"><span class="mk-lbl">Resaltar lo marcado:</span></div><textarea id="n_text" rows="10" placeholder="Escribí notas, observaciones, pendientes o novedades del día..."></textarea></div>
+      <div class="field" id="notePrevBox" style="display:none;"><label>Así se ve</label><div class="note-prev" id="notePrev"></div></div>
       <div class="pen-hint">Tip: dejá un <b>renglón vacío</b> entre cosas distintas. Al pasar a pendientes, cada bloque queda como un pendiente aparte.</div>
     </div>
     <div class="mfoot">
@@ -4202,7 +4214,7 @@ function bindPendientes(){
       // Si hay texto marcado dentro de esa nota se usa eso; si no, la nota entera
       const sel = window.getSelection();
       const marcado = sel && sel.anchorNode && btn.closest(".note-card").contains(sel.anchorNode) ? sel.toString().trim() : "";
-      const texto = marcado || (n.texto||"").trim();
+      const texto = marcado || sinMarcas(n.texto).trim();
       if(!texto){ alert("Esa nota está vacía."); return; }
       openPenPicker(texto, n.fecha, n.id);
     };
@@ -4234,9 +4246,9 @@ function notaDePendiente(p){
   const notas = state.notas || [];
   if(p.notaId){
     const n = notas.find(x=>x.id===p.notaId);
-    if(n && sinCR(n.texto).includes(txt)) return n;
+    if(n && sinCR(sinMarcas(n.texto)).includes(txt)) return n;
   }
-  let cand = notas.filter(n=>sinCR(n.texto).includes(txt));
+  let cand = notas.filter(n=>sinCR(sinMarcas(n.texto)).includes(txt));
   if(cand.length > 1) cand = cand.filter(n=>n.fecha === p.dia);
   return cand.length === 1 ? cand[0] : null;
 }
@@ -4317,6 +4329,86 @@ el("pickAdd").onclick = ()=>{
   if(currentView === "notas") renderNotas();
 };
 
+/* ---------- Resaltar texto de las notas con colores ----------
+   En el texto guardado, lo resaltado queda así: ⟦am:texto⟧ (am amarillo, ve verde, ce celeste, ro rosa, na naranja).
+   Al mostrar la nota se ve pintado; para buscar y pasar a pendientes se usa el texto sin marcas. */
+const MK_COLORES = [["am","Amarillo"],["ve","Verde"],["ce","Celeste"],["ro","Rosa"],["na","Naranja"]];
+const MK_RE = /⟦(am|ve|ce|ro|na):([^⟦⟧]*)⟧/g;
+const sinMarcas = t => String(t||"").replace(MK_RE, "$2");
+// Texto con marcas → texto limpio y el color de cada letra
+function mkLeer(raw){
+  raw = String(raw||""); let plano = "", col = [], i = 0;
+  raw.replace(MK_RE, (m, c, t, pos)=>{ const a = raw.slice(i, pos); plano += a; col.push(...Array(a.length).fill("")); plano += t; col.push(...Array(t.length).fill(c)); i = pos + m.length; return m; });
+  const a = raw.slice(i); plano += a; col.push(...Array(a.length).fill(""));
+  return {plano, col};
+}
+function mkEscribir(plano, col){
+  let out = "", i = 0;
+  while(i < plano.length){ let j = i; while(j < plano.length && col[j] === col[i]) j++; const t = plano.slice(i, j); out += col[i] ? `⟦${col[i]}:${t}⟧` : t; i = j; }
+  return out;
+}
+// Pinta (o despinta con color "") las letras desde/hasta del texto limpio
+function mkAplicar(raw, desde, hasta, color){
+  const {plano, col} = mkLeer(raw);
+  hasta = Math.min(hasta, plano.length); desde = Math.max(0, desde);
+  // los espacios de las puntas no se pintan
+  if(color){ while(desde < hasta && /\s/.test(plano[desde])) desde++; while(hasta > desde && /\s/.test(plano[hasta-1])) hasta--; }
+  for(let k = desde; k < hasta; k++) col[k] = color;
+  return mkEscribir(plano, col);
+}
+function mkHtml(raw, recortar){
+  let {plano, col} = mkLeer(raw), ini = 0, fin = plano.length;
+  if(recortar){ while(ini < fin && /\s/.test(plano[ini])) ini++; while(fin > ini && /\s/.test(plano[fin-1])) fin--; }
+  let out = "", i = ini;
+  while(i < fin){ let j = i; while(j < fin && col[j] === col[i]) j++; const t = escapeHtml(plano.slice(i, j)); out += col[i] ? `<span class="mk mk-${col[i]}">${t}</span>` : t; i = j; }
+  return {html: out, ini};
+}
+const mkBotones = () => MK_COLORES.map(([c,l])=>`<button type="button" class="mk-btn mk-${c}" data-mk="${c}" title="${l}" aria-label="Resaltar en ${l.toLowerCase()}"></button>`).join("") + `<button type="button" class="mk-btn mk-quitar" data-mk="" title="Sacar el color de lo marcado">Sin color</button>`;
+// Barra que aparece al marcar texto dentro de una nota
+const mkFlot = document.createElement("div"); mkFlot.id = "mkFlot"; mkFlot.className = "mk-bar"; mkFlot.innerHTML = mkBotones(); document.body.appendChild(mkFlot);
+let mkSel = null;
+function mkMirarSeleccion(){
+  const sel = window.getSelection();
+  const cuerpo = sel && sel.rangeCount && !sel.isCollapsed && currentView === "notas" ? (sel.anchorNode?.parentElement||sel.anchorNode)?.closest?.(".note-body") : null;
+  if(!cuerpo || !cuerpo.contains(sel.focusNode) || !sel.toString().trim()){ mkSel = null; mkFlot.classList.remove("show"); return; }
+  const r = sel.getRangeAt(0), pre = document.createRange();
+  pre.selectNodeContents(cuerpo); pre.setEnd(r.startContainer, r.startOffset);
+  const desde = pre.toString().length + (+cuerpo.dataset.ini || 0);
+  mkSel = {id: cuerpo.dataset.id, desde, hasta: desde + r.toString().length};
+  const b = r.getBoundingClientRect(), ancho = 230;
+  mkFlot.style.left = Math.max(8, Math.min(window.innerWidth - ancho - 8, b.left + b.width/2 - ancho/2)) + "px";
+  mkFlot.style.top = (b.bottom + 54 < window.innerHeight ? b.bottom + 8 : Math.max(8, b.top - 50)) + "px";
+  mkFlot.classList.add("show");
+}
+document.addEventListener("selectionchange", ()=>{ clearTimeout(mkFlot._t); mkFlot._t = setTimeout(mkMirarSeleccion, 120); });
+mkFlot.addEventListener("mousedown", e=>e.preventDefault()); // que no se pierda lo marcado
+mkFlot.addEventListener("click", e=>{
+  const b = e.target.closest("[data-mk]"); if(!b || !mkSel) return;
+  const n = (state.notas||[]).find(x=>x.id===mkSel.id); if(!n) return;
+  n.texto = mkAplicar(n.texto, mkSel.desde, mkSel.hasta, b.dataset.mk); n.updatedAt = Date.now();
+  mkSel = null; mkFlot.classList.remove("show"); window.getSelection().removeAllRanges();
+  save(); renderNotas();
+});
+// Colores en la ventana de editar nota
+el("noteMkBar").insertAdjacentHTML("beforeend", mkBotones());
+el("noteMkBar").addEventListener("mousedown", e=>{ if(e.target.closest("[data-mk]")) e.preventDefault(); });
+el("noteMkBar").addEventListener("click", e=>{
+  const b = e.target.closest("[data-mk]"); if(!b) return;
+  const ta = el("n_text"), a = ta.selectionStart, z = ta.selectionEnd;
+  if(a === z){ toast("Primero marcá el texto que querés resaltar"); ta.focus(); return; }
+  // posición en el texto limpio: se cuentan solo las letras visibles antes de cada punta
+  const vis = i => { const parte = ta.value.slice(0, i); return sinMarcas(parte).replace(/⟦(am|ve|ce|ro|na):/g, "").length; };
+  const desde = vis(a), hasta = vis(z);
+  ta.value = mkAplicar(ta.value, desde, hasta, b.dataset.mk);
+  notaPrevia(); ta.focus();
+});
+function notaPrevia(){
+  const v = el("n_text").value, hay = MK_RE.test(v); MK_RE.lastIndex = 0;
+  el("notePrevBox").style.display = hay ? "" : "none";
+  if(hay) el("notePrev").innerHTML = mkHtml(v, false).html;
+}
+el("n_text").addEventListener("input", notaPrevia);
+
 function renderNotas(){
   state.notas = Array.isArray(state.notas) ? state.notas : [];
   
@@ -4326,7 +4418,7 @@ function renderNotas(){
   }
   if(noteFilters.search){
     const q = noteFilters.search.toLowerCase().trim();
-    lista = lista.filter(n => (n.texto||"").toLowerCase().includes(q) || (n.fecha||"").includes(q));
+    lista = lista.filter(n => sinMarcas(n.texto).toLowerCase().includes(q) || (n.fecha||"").includes(q));
   }
   
   // Ordenar por fecha descendente (lo más nuevo primero)
@@ -4382,14 +4474,14 @@ function renderNotas(){
               <button class="btn ghost small del-note" data-id="${n.id}" title="Eliminar nota" style="color:var(--red);">✕</button>
             </div>
           </div>
-          <div style="padding:14px 16px;white-space:pre-wrap;word-break:break-word;font-size:13.5px;line-height:1.6;color:var(--ink);min-height:50px;">${escapeHtml(n.texto||"").trim() || '<span style="color:var(--ink-soft);font-style:italic;">Nota vacía. Tocá el lápiz de editar (✏️) para escribir.</span>'}</div>
+          <div class="note-body" data-id="${n.id}" data-ini="${mkHtml(n.texto, true).ini}" style="padding:14px 16px;white-space:pre-wrap;word-break:break-word;font-size:13.5px;line-height:1.6;color:var(--ink);min-height:50px;">${mkHtml(n.texto, true).html || '<span style="color:var(--ink-soft);font-style:italic;">Nota vacía. Tocá el lápiz de editar (✏️) para escribir.</span>'}</div>
         </div>
       `;
     });
     html += `</div>`;
   }
 
-  const tip = `<div class="pen-hint" style="margin-bottom:12px;">Para separar pendientes dejá un <b>renglón vacío</b> en la nota. Un Enter solo sigue en el mismo pendiente.</div>`;
+  const tip = `<div class="pen-hint" style="margin-bottom:12px;">Para separar pendientes dejá un <b>renglón vacío</b> en la nota. Un Enter solo sigue en el mismo pendiente. Para <b>resaltar con color</b>, marcá el texto en la nota y elegí el color.</div>`;
   const abiertos = (state.pendientes||[]).filter(p=>!p.hecho).length;
   const tabs = `<div class="np-tabs">${[["notas","Notas"],["pen",`Pendientes (${abiertos})`]].map(([k,l])=>
     `<button type="button" data-tab="${k}" class="${npTab===k?"is-on":""}" aria-pressed="${npTab===k}">${l}</button>`).join("")}</div>`;
@@ -4477,6 +4569,7 @@ function openNoteModal(noteId){
     el("n_text").value = n.texto || "";
   }
 
+  notaPrevia();
   el("noteOverlay").classList.add("show");
   setTimeout(()=> el("n_text").focus(), 60);
 }
