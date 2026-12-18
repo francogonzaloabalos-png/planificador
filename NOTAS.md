@@ -94,3 +94,8 @@ La página publicada es `index.html` (GitHub Pages).
 ## v31 (18/12/2026, publicada): cuánto pasó desde la última entrega
 - Pedido de Franco por Castillo Guillermo (botines del 02/12/2025: "vencida hace 6 meses" confundía porque pasó más de un año). Debajo de cada "Última entrega" ahora dice "hace 1 año", "hace 8 meses", etc. (`haceEntrega`), en la pantalla, en la vista de una fila por persona y en los dos informes impresos. La situación sigue contando desde la fecha en que correspondía reponer.
 
+
+## v32 (18/12/2026, publicada): situación contada desde la última entrega
+- Pedido de Franco: el informe de reposición ya no trae "Resultado" ni "Resumen por elemento" (talles). La columna "Correspondía el" se llama "Vencía el".
+- "Vencida hace 6 meses" (contado desde el vencimiento) confundía: ahora dice **"Vencida: 1 año sin entrega"**, contado desde la última entrega (`sinEntrega`), en la pantalla y en los dos informes. En los impresos se sacó el "hace …" debajo de la fecha porque ya lo dice la situación.
+
