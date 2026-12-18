@@ -90,3 +90,7 @@ La página publicada es `index.html` (GitHub Pages).
 - Filtro **Elementos que quiero ver** (reemplaza a "Qué mostrar"): lista para tildar cada elemento, con atajos Todos / Camisa, pantalón y botines / Ropa con campera y lluvia / Solo EPP / Ninguno. Vale para la pantalla, el Excel y viene tildado igual en el cuadro del informe. Se recuerda en el navegador (localStorage ropaEpp.elem).
 - Probado con los datos reales (solo mirar): reposición de camisa, pantalón y botines = 10 personas, 16 elementos. Sin errores.
 
+
+## v31 (18/12/2026, publicada): cuánto pasó desde la última entrega
+- Pedido de Franco por Castillo Guillermo (botines del 02/12/2025: "vencida hace 6 meses" confundía porque pasó más de un año). Debajo de cada "Última entrega" ahora dice "hace 1 año", "hace 8 meses", etc. (`haceEntrega`), en la pantalla, en la vista de una fila por persona y en los dos informes impresos. La situación sigue contando desde la fecha en que correspondía reponer.
+

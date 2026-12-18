@@ -580,7 +580,7 @@ function renderInforme(prox) {
   const orden = { vencido: 0, pronto: 1, sinf: 2, bien: 3 };
   if (!filas.length) { $('main').innerHTML = vistaBtns(dobles) + `<div class="empty">No hay nada con estos filtros.</div>`; return; }
   const fila = (e, conPersona) => `<tr${e.doble ? ' class="doble"' : ''}>${conPersona ? `<td>${esc(ns.get(e.pkey) || e.persona)}</td>` : ''}<td>${esc(e.tipo)}${e.tipo !== e.prenda ? `<div class="orig">${esc(e.prenda)}</div>` : ''}</td>
-    <td>${esc(e.talle || '–')}</td><td class="n">${fmt(e.cantidad)}${dobleTag(e)}</td><td class="f">${esc(verFecha(e.fecha) || '–')}</td><td class="f">${esc(verFecha(e.vence) || '–')}</td><td>${estadoTag(e)}</td>
+    <td>${esc(e.talle || '–')}</td><td class="n">${fmt(e.cantidad)}${dobleTag(e)}</td><td class="f">${esc(verFecha(e.fecha) || '–')}${haceEntrega(e.fecha) ? `<div class="orig">${haceEntrega(e.fecha)}</div>` : ''}</td><td class="f">${esc(verFecha(e.vence) || '–')}</td><td>${estadoTag(e)}</td>
     <td class="orig">${origenTxt(e)}${e.foto ? ` <button class="btn sm noprint" data-foto="${esc(e.rid)}">Foto</button>` : ''}</td></tr>`;
   const cab = conPersona => `<thead><tr>${conPersona ? '<th>Persona</th>' : ''}<th>Qué</th><th>Talle</th><th class="n">Cant.</th><th>Se le entregó</th><th>Le toca de nuevo</th><th>Estado</th><th>De dónde</th></tr></thead>`;
   let cuerpo;
@@ -604,7 +604,7 @@ function tablaCruzada(filas, ns) {
   const tipos = [...new Set(filas.map(e => e.tipo))].sort((a, b) => ((primero.indexOf(a) + 1 || 99) - (primero.indexOf(b) + 1 || 99)) || a.localeCompare(b, 'es'));
   const por = new Map();
   for (const e of filas) { if (!por.has(e.pkey)) por.set(e.pkey, new Map()); por.get(e.pkey).set(e.tipo, e); }
-  const celda = e => !e ? '<td class="orig">–</td>' : `<td class="c ${e.estado}${e.doble ? ' doble' : ''}"><small>Se entregó</small>${esc(verFecha(e.fecha) || '–')}${e.talle ? ` · T ${esc(e.talle)}` : ''}<small>Le toca</small><b>${esc(verFecha(e.vence) || '–')}</b>${e.doble ? `<small>${fmt(e.cuantos)} ${unidad(e.tipo, e.cuantos)} el mismo día</small>` : ''}</td>`;
+  const celda = e => !e ? '<td class="orig">–</td>' : `<td class="c ${e.estado}${e.doble ? ' doble' : ''}"><small>Se entregó</small>${esc(verFecha(e.fecha) || '–')}${haceEntrega(e.fecha) ? ` <small style="display:inline">(${haceEntrega(e.fecha)})</small>` : ''}${e.talle ? ` · T ${esc(e.talle)}` : ''}<small>Le toca</small><b>${esc(verFecha(e.vence) || '–')}</b>${e.doble ? `<small>${fmt(e.cuantos)} ${unidad(e.tipo, e.cuantos)} el mismo día</small>` : ''}</td>`;
   return `<table class="cruz"><thead><tr><th>Persona</th>${tipos.map(t => `<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${[...por].sort((a, b) => (ns.get(a[0]) || '').localeCompare(ns.get(b[0]) || '', 'es'))
     .map(([k, m]) => `<tr><td>${esc(ns.get(k))}</td>${tipos.map(t => celda(m.get(t))).join('')}</tr>`).join('')}</tbody></table>`;
 }
@@ -989,6 +989,15 @@ $('infForm').addEventListener('submit', e => {
 window.addEventListener('afterprint', () => document.body.classList.remove('con-doc'));
 
 const hoyTxt = () => new Date().toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+// Cuánto pasó desde la última entrega: "hace 4 meses", "hace 1 año y 2 meses".
+function haceEntrega(fecha) {
+  if (!fecha) return '';
+  const d = diasEntre(hoyIso(), fecha); if (d < 0) return '';
+  if (d < 60) return 'hace ' + d + (d === 1 ? ' día' : ' días');
+  const m = Math.floor(d / 30.44), a = Math.floor(m / 12), r = m % 12;
+  if (!a) return 'hace ' + m + ' meses';
+  return 'hace ' + a + (a === 1 ? ' año' : ' años') + (r ? ' y ' + r + (r === 1 ? ' mes' : ' meses') : '');
+}
 function situacion(e) {
   if (e.estado === 'sinreg') return 'Sin entrega registrada';
   if (e.estado === 'sinf') return 'Sin fecha de entrega';
@@ -1025,7 +1034,7 @@ function docReposicion(sel, conPronto, conSinReg) {
   let n = 0;
   const cuerpo = grupos.map(([k, es]) => `<tbody>${es.map((e, i) => `<tr>${i === 0 ? `<td class="c" rowspan="${es.length}">${++n}</td><td class="d-pers" rowspan="${es.length}">${esc(ns.get(k))}</td>` : ''}
     <td>${esc(e.tipo)}${e.prenda && e.prenda !== e.tipo ? `<small>${esc(e.prenda)}</small>` : ''}</td><td class="c">${esc(e.talle || '–')}</td>
-    <td class="f">${esc(verFecha(e.fecha) || '–')}</td><td class="f">${esc(verFecha(e.vence) || '–')}</td><td class="${e.estado === 'vencido' ? 'venc' : ''}">${situacion(e)}</td></tr>`).join('')}</tbody>`).join('');
+    <td class="f">${esc(verFecha(e.fecha) || '–')}${haceEntrega(e.fecha) ? `<small>${haceEntrega(e.fecha)}</small>` : ''}</td><td class="f">${esc(verFecha(e.vence) || '–')}</td><td class="${e.estado === 'vencido' ? 'venc' : ''}">${situacion(e)}</td></tr>`).join('')}</tbody>`).join('');
   const criterio = `Se repone a los ${MESES} meses de la última entrega de cada elemento${conPronto ? '; se incluyen también los que vencen en los próximos ' + PRONTO + ' días' : ''}${conSinReg ? '; y quienes no tienen ninguna entrega registrada del elemento' : ''}.`;
   return membrete() + `<h1 class="d-tit">Informe de reposición de ropa de trabajo y EPP</h1>` +
     datosDoc([['Fecha de emisión', hoyTxt()], ['Alcance', esc(quienTxt())], ['Elementos', esc(sel.join(', '))], ['Criterio', criterio],
@@ -1043,7 +1052,7 @@ function docEstado(sel) {
   let n = 0;
   const cuerpo = grupos.map(([k, es]) => `<tbody>${es.map((e, i) => `<tr>${i === 0 ? `<td class="c" rowspan="${es.length}">${++n}</td><td class="d-pers" rowspan="${es.length}">${esc(ns.get(k))}</td>` : ''}
     <td>${esc(e.tipo)}${e.prenda && e.prenda !== e.tipo ? `<small>${esc(e.prenda)}</small>` : ''}</td><td class="c">${esc(e.talle || '–')}</td><td class="c">${fmt(e.cantidad)}${e.doble ? ' (*)' : ''}</td>
-    <td class="f">${esc(verFecha(e.fecha) || '–')}</td><td class="f">${esc(verFecha(e.vence) || '–')}</td><td class="${e.estado === 'vencido' ? 'venc' : ''}">${situacion(e)}</td></tr>`).join('')}</tbody>`).join('');
+    <td class="f">${esc(verFecha(e.fecha) || '–')}${haceEntrega(e.fecha) ? `<small>${haceEntrega(e.fecha)}</small>` : ''}</td><td class="f">${esc(verFecha(e.vence) || '–')}</td><td class="${e.estado === 'vencido' ? 'venc' : ''}">${situacion(e)}</td></tr>`).join('')}</tbody>`).join('');
   return membrete() + `<h1 class="d-tit">Estado de entregas de ropa de trabajo y EPP</h1>` +
     datosDoc([['Fecha de emisión', hoyTxt()], ['Alcance', esc(quienTxt())], ['Elementos', esc(sel.join(', '))], ['Criterio', `Próxima entrega a los ${MESES} meses de la última entrega de cada elemento.`],
       ['Resumen', `Personas: <b>${grupos.length}</b> · Vencidas: <b>${cuenta('vencido')}</b> · Vencen en ${PRONTO} días: <b>${cuenta('pronto')}</b> · Al día: <b>${cuenta('bien')}</b>${cuenta('sinf') ? ` · Sin fecha: <b>${cuenta('sinf')}</b>` : ''}`]]) +
