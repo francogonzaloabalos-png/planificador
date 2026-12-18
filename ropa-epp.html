@@ -47,6 +47,12 @@ button.card{cursor:pointer} button.card.act{outline:2px solid var(--ink)}
 .elem-pop .inf-atajos{margin-bottom:8px}
 .elem-pop .inf-tipos label{color:var(--ink);flex-direction:row;align-items:center;gap:7px;font-size:13px;padding:3px 0}
 .elem-pop .pie{margin-top:8px;justify-content:flex-end}
+#bajaDlg{width:560px}
+.baja-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:2px 12px;max-height:55vh;overflow:auto;padding:4px 0}
+.baja-lista label{display:flex;gap:7px;align-items:center;font-size:13.5px;padding:4px 2px;cursor:pointer;color:var(--ink)}
+.baja-lista label.si{color:var(--red)}
+.baja-lista label[hidden]{display:none}
+.tag.baja{background:var(--grey-soft);color:var(--ink-soft);margin-left:4px}
 .filters .chk{flex-direction:row;align-items:center;gap:6px;font-size:12.5px;color:var(--ink);min-height:32px}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px;flex-wrap:wrap}
 .tabs button{border:none;background:none;padding:8px 12px;border-bottom:2px solid transparent;color:var(--ink-soft);font-weight:500}
@@ -219,6 +225,8 @@ tr.nueva td{background:#F3F8F6}
       </div></details></label>
     <label>Buscar<input type="search" id="fBuscar" placeholder="ej. botines"></label>
     <label class="chk"><input type="checkbox" id="fRemitos"> Sumar también el EPP de los remitos</label>
+    <label class="chk"><input type="checkbox" id="fBajas"> Ver también al personal de baja</label>
+    <button class="btn sm" id="bajaBtn" title="Marcar quién ya no trabaja: no sale en la pantalla ni en los informes">👤 Personal de baja<span class="cnt" id="cBajas"></span></button>
     <button class="btn sm" id="fLimpiar">Limpiar filtros</button>
   </div>
 
@@ -269,6 +277,17 @@ tr.nueva td{background:#F3F8F6}
   </form>
 </dialog>
 <div class="doc" id="doc"></div>
+
+<dialog id="bajaDlg">
+  <div class="dlg-h"><b>Personal de baja</b><button class="btn sm" id="bajaCerrar">Cancelar</button></div>
+  <form id="bajaForm" class="inf-f" novalidate>
+    <p class="note" style="margin:0 0 8px">Tildá a quienes ya no trabajan. No salen en la pantalla, en las cuentas, en los informes ni en el Excel. Sus entregas no se borran: con “Ver también al personal de baja” se ven de nuevo.</p>
+    <input type="search" id="bajaBuscar" placeholder="Buscar persona" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin-bottom:6px">
+    <div class="baja-lista" id="bajaLista"></div>
+    <div id="bajaAviso"></div>
+    <div class="pie"><span class="note" id="bajaCuenta" style="margin:0"></span><button type="submit" class="btn pri" id="bajaGuardar">Guardar</button></div>
+  </form>
+</dialog>
 
 <dialog id="fotoDlg">
   <div class="dlg-h"><b id="fotoTit">Foto</b><span><button class="btn sm" id="fotoZoom">🔍 Tamaño real</button> <button class="btn sm" id="fotoCerrar">Cerrar</button></span></div>
@@ -458,7 +477,8 @@ function entregas() {
     });
   }
   const clave = unirPersonas(out.map(e => e.persona));
-  return out.map(e => ({ ...e, pkey: clave(e.persona) })).filter(e => e.pkey);
+  const bajas = bajasSet();
+  return out.map(e => { const pkey = clave(e.persona); return { ...e, pkey, baja: bajas.has(pkey) || bajas.has(claveP(e.persona)) }; }).filter(e => e.pkey);
 }
 // Por persona y por tipo de prenda vale la última entrega.
 function proximas(lista) {
@@ -503,9 +523,14 @@ function elegirElem(lista) {
   st.sel = lista === null || lista.length === todos.length && todos.every(t => lista.includes(t)) ? null : new Set(lista);
   guardarSel(); render();
 }
+// Personal de baja: se guarda en remitos/epp-bajas (no es tipo ropa_epp, así que no cuenta como entrega).
+const BAJAS_ID = 'epp-bajas';
+function bajasSet() { const v = st.values[BAJAS_ID]; return new Set(Object.values((v && v.personas) || {}).filter(Boolean).map(x => x.pkey)); }
+// Se ve a alguien de baja solo si se tilda la casilla o si se lo eligió en "Persona".
+const verBaja = (e, p = $('fPersona').value) => !e.baja || $('fBajas').checked || (p && e.pkey === p);
 function filtrar(lista) {
   const p = $('fPersona').value, q = normalize($('fBuscar').value);
-  return lista.filter(e => (!p || e.pkey === p) && pasaQue(e.tipo) && (!q || normalize(`${e.prenda} ${e.tipo} ${e.persona} ${e.talle}`).includes(q)));
+  return lista.filter(e => verBaja(e, p) && (!p || e.pkey === p) && pasaQue(e.tipo) && (!q || normalize(`${e.prenda} ${e.tipo} ${e.persona} ${e.talle}`).includes(q)));
 }
 // Más de uno el mismo día: la empresa decide cómo lo toma, por eso se marca aparte.
 const unidad = (tipo, n) => (ROPA_MAS.includes(tipo) && tipo !== 'Botines' ? (n === 1 ? 'juego' : 'juegos') : tipo === 'Botines' || tipo === 'Guantes' ? (n === 1 ? 'par' : 'pares') : (n === 1 ? 'unidad' : 'unidades'));
@@ -565,8 +590,9 @@ function render() {
 }
 function pintarPersonas(todas) {
   pintarElem(todas);
+  const nb = bajasSet().size; $('cBajas').textContent = nb || ''; $('cBajas').style.display = nb ? '' : 'none';
   const sel = $('fPersona'), actual = sel.value, ns = nombres(todas);
-  const html = '<option value="">Todas las personas</option>' + [...ns].sort((a, b) => a[1].localeCompare(b[1], 'es')).map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('');
+  const html = '<option value="">Todas las personas</option>' + [...ns].sort((a, b) => a[1].localeCompare(b[1], 'es')).map(([k, n]) => `<option value="${esc(k)}">${esc(n)}${bajasSet().has(k) ? ' (de baja)' : ''}</option>`).join('');
   if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; sel.value = ns.has(actual) ? actual : ''; }
   const prendas = [...new Set([...TIPOS.map(t => t[1]), ...todas.map(e => e.prenda)])].sort((a, b) => a.localeCompare(b, 'es'));
   $('dlPersonas').innerHTML = [...new Set(ns.values())].sort().map(n => `<option value="${esc(n)}">`).join('');
@@ -939,7 +965,8 @@ $('cards').onclick = e => { const b = e.target.closest('[data-estado]'); if (!b)
 $('tabs').onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) { st.tab = b.dataset.tab; render(); } };
 for (const id of ['fPersona', 'fRemitos']) $(id).addEventListener('change', render);
 $('fBuscar').addEventListener('input', render);
-$('fLimpiar').onclick = () => { $('fPersona').value = ''; $('fBuscar').value = ''; st.sel = null; guardarSel(); $('fRemitos').checked = false; st.estado = ''; st.doble = false; render(); };
+$('fBajas').addEventListener('change', render);
+$('fLimpiar').onclick = () => { $('fPersona').value = ''; $('fBuscar').value = ''; $('fBajas').checked = false; st.sel = null; guardarSel(); $('fRemitos').checked = false; st.estado = ''; st.doble = false; render(); };
 try { const g = JSON.parse(localStorage.getItem('ropaEpp.elem') || 'null'); if (Array.isArray(g)) st.sel = new Set(g); } catch {}
 $('fElemLista').addEventListener('change', () => elegirElem([...$('fElemLista').querySelectorAll('input:checked')].map(i => i.value)));
 $('fElem').addEventListener('click', e => {
@@ -988,6 +1015,37 @@ $('infForm').addEventListener('submit', e => {
 });
 window.addEventListener('afterprint', () => document.body.classList.remove('con-doc'));
 
+// ---------- personal de baja ----------
+function pintarBajas() {
+  const ns = nombres(entregas()), sel = bajasSet(), q = normalize($('bajaBuscar').value);
+  const marcados = new Set([...$('bajaLista').querySelectorAll('input:checked')].map(i => i.value));
+  const usar = $('bajaLista').dataset.listo ? marcados : sel;
+  $('bajaLista').innerHTML = [...ns].sort((a, b) => a[1].localeCompare(b[1], 'es'))
+    .map(([k, n]) => `<label class="${usar.has(k) ? 'si' : ''}"${q && !normalize(n).includes(q) ? ' hidden' : ''}><input type="checkbox" value="${esc(k)}"${usar.has(k) ? ' checked' : ''}> ${esc(n)}</label>`).join('');
+  $('bajaLista').dataset.listo = '1';
+  $('bajaCuenta').textContent = `De baja: ${$('bajaLista').querySelectorAll('input:checked').length}`;
+}
+$('bajaBtn').onclick = () => {
+  if (!DEMO && !st.ready) { alert('Todavía se están leyendo las entregas.'); return; }
+  $('bajaBuscar').value = ''; delete $('bajaLista').dataset.listo; $('bajaAviso').innerHTML = ''; pintarBajas(); $('bajaDlg').showModal();
+};
+$('bajaCerrar').onclick = () => $('bajaDlg').close();
+$('bajaBuscar').addEventListener('input', pintarBajas);
+$('bajaLista').addEventListener('change', e => { e.target.closest('label').classList.toggle('si', e.target.checked); $('bajaCuenta').textContent = `De baja: ${$('bajaLista').querySelectorAll('input:checked').length}`; });
+$('bajaForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const ns = nombres(entregas()), antes = (st.values[BAJAS_ID] && st.values[BAJAS_ID].personas) || {}, personas = {};
+  for (const i of $('bajaLista').querySelectorAll('input:checked')) {
+    const k = i.value, id = 'p' + k.replace(/[^A-Z0-9]+/gi, '_');
+    const ya = Object.values(antes).find(x => x && x.pkey === k);
+    personas[id] = { pkey: k, nombre: ns.get(k) || k, desde: ya?.desde || hoyIso() };
+  }
+  $('bajaGuardar').disabled = true;
+  try { await escribir({ [`remitos/${BAJAS_ID}`]: { tipo: 'ropa_epp_bajas', creado: Date.now(), personas } }); $('bajaDlg').close(); render(); }
+  catch (err) { $('bajaAviso').innerHTML = `<div class="aviso mal">${esc(err.message || 'No se pudo guardar.')}</div>`; }
+  finally { $('bajaGuardar').disabled = false; }
+});
+
 const hoyTxt = () => new Date().toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 // Cuánto pasó desde la última entrega: "hace 4 meses", "hace 1 año y 2 meses".
 function haceEntrega(fecha) {
@@ -1011,7 +1069,7 @@ const datosDoc = filas => `<table class="d-datos"><tbody>${filas.map(([k, v]) =>
 const firmas = () => '<div class="d-firmas"><div>Elaboró<br>Firma y aclaración</div><div>Revisó<br>Firma y aclaración</div></div>';
 function baseInforme(sel) {
   const todas = entregas(), ns = nombres(todas), p = $('fPersona').value;
-  const lista = todas.filter(e => !p || e.pkey === p);
+  const lista = todas.filter(e => (!p || e.pkey === p) && verBaja(e, p));
   return { ns, lista, prox: proximas(lista).filter(e => sel.includes(e.tipo)), personas: [...new Set(lista.map(e => e.pkey))] };
 }
 function porPersona(filas, ns, sel) {

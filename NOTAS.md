@@ -99,3 +99,9 @@ La página publicada es `index.html` (GitHub Pages).
 - Pedido de Franco: el informe de reposición ya no trae "Resultado" ni "Resumen por elemento" (talles). La columna "Correspondía el" se llama "Vencía el".
 - "Vencida hace 6 meses" (contado desde el vencimiento) confundía: ahora dice **"Vencida: 1 año sin entrega"**, contado desde la última entrega (`sinEntrega`), en la pantalla y en los dos informes. En los impresos se sacó el "hace …" debajo de la fecha porque ya lo dice la situación.
 
+
+## v33 (18/12/2026, publicada): personal de baja
+- Pedido de Franco: que no salga el personal que está de baja. Botón **👤 Personal de baja** (en los filtros): lista de personas para tildar. Se guarda en `remitos/epp-bajas` = `{tipo:'ropa_epp_bajas', creado, personas:{p<clave>:{pkey, nombre, desde}}}` (no es `ropa_epp`, así que no cuenta como entrega; Control de remitos y Materiales por obra no lo ven porque no tiene version 1).
+- Quien está de baja no sale en la pantalla, las cuentas, los informes impresos ni el Excel. Se ve de nuevo con la casilla "Ver también al personal de baja" o eligiéndolo en "Persona" (sale "(de baja)"). Sus entregas no se borran.
+- Probado con ?demo. Todavía nadie marcado de baja en los datos reales: lo marca Franco.
+
