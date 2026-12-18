@@ -105,3 +105,18 @@ La página publicada es `index.html` (GitHub Pages).
 - Quien está de baja no sale en la pantalla, las cuentas, los informes impresos ni el Excel. Se ve de nuevo con la casilla "Ver también al personal de baja" o eligiéndolo en "Persona" (sale "(de baja)"). Sus entregas no se borran.
 - Probado con ?demo. Todavía nadie marcado de baja en los datos reales: lo marca Franco.
 
+
+## Personal activo (lista de Franco, 18/12/2026)
+- 20 activos. Con planilla cargada: 17. **Sin planilla de EPP (falta la foto):** Cano Arnaldo, Cano José Pablo, Arroyo Joaquín.
+- Cargados que **no están en la lista de activos** (candidatos a "de baja"): Nevado Fernando, Quispe Salvador, Poclava Gonzalo, Flores Moisés Milton, Saavedra Luis Cornelio, García Virgilio.
+
+- 18/12/2026: con el OK de Franco se marcaron de baja esas 6 personas (`remitos/epp-bajas`). Ropa y EPP queda con 17 personas y 415 entregas a la vista (las 524 siguen guardadas).
+- Corrección de Franco (18/12/2026): Nevado, Quispe, Poclava, Saavedra y García **sí están activos** (faltaban en su lista). Solo queda de baja **Flores Moisés Milton**. Ropa y EPP: 22 personas, 513 entregas a la vista.
+
+- Planillas que faltaban (fotos del 18/12/2026, pedido de Franco): cargadas como planillas 37 a 41 (65 entregas, `carga: "planillas-epp-2026-12-18"`) y fotos subidas a Drive ("REGISTRO EPP PLANILLAS") con el mismo número: 37 Arroyo Joaquín, 38 Aguilar Andrea (no estaba en la lista de activos, pero Franco confirmó que está activa), 39 y 40 Cano José (hoja 1 y hoja 2: un mameluco), 41 Cano Arnaldo. Total: 41 planillas, 589 entregas, 27 personas (1 de baja).
+  - Dudas: Aguilar Andrea, capa y pantalón p/ lluvia N°6 del 19/01/26 dicen "(no retira)": no se cargaron. Cano José y Cano Arnaldo: lo del 25/08/26 es "otra muda autorizada p/ taller Palpalá" (anotado en el texto). Marcas leídas a ojo: Wondertex, Ferrowyx/Ferrawyy, Moretex, Voron, L39, Vcc.
+
+## v34 (18/12/2026, publicada): membrete siempre en el impreso
+- Franco: "falta el membrete en el informe". Causa: se abría la impresión a los 150 ms, antes de que cargara `logo-rpm.png`. Ahora el logo se precarga al abrir la página y se espera a que esté cargado (máx. 4 s) antes de imprimir (`imprimirCuandoCargue`).
+- Si se imprime con Ctrl+P (sin el botón 🖨️ Informe), la hoja también lleva el membrete (`beforeprint` llena `#printHead`).
+

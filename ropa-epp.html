@@ -144,7 +144,7 @@ tr.nueva td{background:#F3F8F6}
 @media print{
   body{background:#fff;font-size:11.5px}
   .noprint,.filters,.tabs,.cards,.acts,.top,.vista{display:none!important}
-  .print-head{display:block;margin-bottom:10px}
+  .print-head{display:block;margin-bottom:10px;font-family:Arial,Helvetica,sans-serif}
   .print-head h1{font-size:17px;margin:0 0 2px}
   .print-head div{font-size:11.5px;color:#444}
   .box{border-color:#bbb}
@@ -1011,7 +1011,18 @@ $('infForm').addEventListener('submit', e => {
   $('doc').innerHTML = tipo === 'repo' ? docReposicion(sel, $('infPronto').checked, $('infSinReg').checked) : docEstado(sel);
   $('infDlg').close();
   document.body.classList.add('con-doc');
-  setTimeout(() => window.print(), 150);
+  imprimirCuandoCargue($('doc'));
+});
+// El membrete tiene que estar cargado antes de abrir la impresión (si no, sale sin logo).
+const LOGO = new Image(); LOGO.src = 'logo-rpm.png';
+async function imprimirCuandoCargue(cont) {
+  const imgs = [...cont.querySelectorAll('img')];
+  await Promise.race([Promise.all(imgs.map(i => i.complete && i.naturalWidth ? 0 : i.decode().catch(() => 0))), new Promise(r => setTimeout(r, 4000))]);
+  setTimeout(() => window.print(), 100);
+}
+// Si se imprime con Ctrl+P (sin el botón Informe), la hoja también lleva el membrete.
+window.addEventListener('beforeprint', () => {
+  $('printHead').innerHTML = document.body.classList.contains('con-doc') ? '' : membrete();
 });
 window.addEventListener('afterprint', () => document.body.classList.remove('con-doc'));
 
