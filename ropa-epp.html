@@ -79,6 +79,9 @@ dialog::backdrop{background:rgba(20,25,35,.6)}
 .cg-foto{background:#F0F1F4;border-radius:6px;text-align:center;overflow:auto;max-height:72vh}
 .cg-foto img{width:100%;display:block;cursor:zoom-in}
 .cg-foto img.zoom{width:230%;max-width:none;cursor:zoom-out}
+.cg-fotobar{display:flex;gap:6px;justify-content:center;padding:6px;position:sticky;top:0;background:#F0F1F4;z-index:1}
+.fila.duda{background:#FFF6DA;border-radius:6px}
+.fila .duda-txt{grid-column:1/-1;font-size:11.5px;color:#8A5A00;padding:0 4px 2px}
 .cg-foto .msg{font-size:12px;color:var(--ink-soft);padding:24px 8px}
 .cg label.gen{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12.5px;color:var(--ink-soft);margin-bottom:10px}
 .cg input{border:1px solid var(--line);border-radius:5px;padding:5px 7px;min-height:34px;width:100%;background:#fff;font-size:14px}
@@ -176,6 +179,7 @@ import { receiveReceipt, datesFor, normalize, text, GeminiQuotaError, requestGem
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DEMO = new URLSearchParams(location.search).has('demo');
+const DEMO_GIRO = DEMO && new URLSearchParams(location.search).has('girada');
 const DAY = 86400000;
 const MESES = 6;          // a los 6 meses de la entrega toca entregar de nuevo
 const PRONTO = 30;        // "vence pronto": faltan 30 días o menos
@@ -273,7 +277,44 @@ function tipoDe(prenda) {
   const key = n.split(' ').filter(p => p.length > 2 && !/^\d/.test(p)).sort().join(' ') || n;
   return { key, nombre: text(prenda) };
 }
-const claveP = p => normalize(p).split(' ').filter(Boolean).sort().join(' ');
+// La misma persona escrita junta o separada ("Corimayooctavio" / "Corimayo Octavio" / "Octavio Corimayo") es una sola.
+const letrasP = p => normalize(p).replace(/[^A-Z0-9 ]/g, ' ').split(' ').filter(Boolean);
+const claveP = p => { const w = letrasP(p); return w.length ? [...w].sort().join(' ') : ''; };
+function variantesP(p) {
+  const w = letrasP(p), out = new Set([w.join('')]);
+  if (w.length > 1 && w.length <= 4) {
+    const perm = a => a.length <= 1 ? [a] : a.flatMap((x, i) => perm([...a.slice(0, i), ...a.slice(i + 1)]).map(r => [x, ...r]));
+    for (const q of perm(w)) out.add(q.join(''));
+  }
+  return [...out].filter(Boolean);
+}
+// Junta los nombres que son la misma persona y devuelve nombre → clave común
+function unirPersonas(lista) {
+  const padre = new Map(), raiz = k => { while (padre.get(k) !== k) k = padre.get(k); return k; };
+  const por = new Map();
+  const todos = [...new Set(lista.filter(Boolean))];
+  for (const n of todos) {
+    const k = claveP(n); if (!k) continue;
+    if (!padre.has(k)) padre.set(k, k);
+    for (const v of variantesP(n)) { const otro = por.get(v); if (otro) padre.set(raiz(otro), raiz(k)); else por.set(v, k); }
+  }
+  // Un nombre corto que está dentro de uno más largo ("Corimayo Octavio" en "Corimayo Octavio Enrique") es la misma
+  // persona, pero solo si hay un único nombre largo así (si hay dos Corimayo Octavio distintos, no se junta).
+  const largos = new Map();
+  for (const n of todos) {
+    const w = letrasP(n); if (w.length < 3 || w.length > 5) continue;
+    for (let quita = 0; quita < w.length; quita++) for (const v of variantesP(w.filter((_, i) => i !== quita).join(' '))) {
+      const corto = por.get(v); if (!corto) continue;
+      if (!largos.has(corto)) largos.set(corto, new Set());
+      largos.get(corto).add(claveP(n));
+    }
+  }
+  for (const [corto, set] of largos) {
+    const raices = new Set([...set].map(raiz));
+    if (raices.size === 1 && letrasP(corto).length >= 2) padre.set(raiz(corto), [...raices][0]);
+  }
+  return n => { const k = claveP(n); return k && padre.has(k) ? raiz(k) : k; };
+}
 // En los remitos el rubro "EPP y sujeción" también trae sogas y eslingas: esas no son de una persona.
 const NO_PERSONAL = /\b(SOGA|ESLINGA|CORBATIN|PRECINTO|CADENA)\b/;
 function num(v) { const m = text(v).match(/\d+(?:[.,]\d+)?/); return m ? Number(m[0].replace(',', '.')) : null; }
@@ -312,7 +353,8 @@ function entregas() {
         cantidad: cant - volvio, fecha: day != null ? diaIso(day) : '', creado: 0 });
     });
   }
-  return out.filter(e => e.pkey);
+  const clave = unirPersonas(out.map(e => e.persona));
+  return out.map(e => ({ ...e, pkey: clave(e.persona) })).filter(e => e.pkey);
 }
 // Por persona y por tipo de prenda vale la última entrega.
 function proximas(lista) {
@@ -332,7 +374,11 @@ function proximas(lista) {
 }
 function nombres(lista) {
   const m = new Map();
-  for (const e of [...lista].sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''))) m.set(e.pkey, e.persona);
+  const palabras = n => letrasP(n).length;
+  for (const e of [...lista].sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''))) {
+    const ya = m.get(e.pkey);
+    if (!ya || palabras(e.persona) >= palabras(ya)) m.set(e.pkey, e.persona);
+  }
   return m;
 }
 function filtrar(lista) {
@@ -456,13 +502,15 @@ async function verFoto(id) {
 $('fotoCerrar').onclick = () => $('fotoDlg').close();
 $('fotoZoom').onclick = () => $('fotoImg').classList.toggle('zoom');
 
-async function fotoJpeg(file, lado, calidad) {
+async function fotoJpeg(file, lado, calidad, giro = 0) {
   const url = URL.createObjectURL(file);
   try {
     const im = new Image(); im.src = url; await im.decode();
     const e = Math.min(1, lado / Math.max(im.naturalWidth, im.naturalHeight));
-    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * e)); c.height = Math.max(1, Math.round(im.naturalHeight * e));
-    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+    const w = Math.max(1, Math.round(im.naturalWidth * e)), h = Math.max(1, Math.round(im.naturalHeight * e)), costado = giro % 180 !== 0;
+    const c = document.createElement('canvas'); c.width = costado ? h : w; c.height = costado ? w : h;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.translate(c.width / 2, c.height / 2); x.rotate(giro * Math.PI / 180); x.drawImage(im, -w / 2, -h / 2, w, h);
     return c.toDataURL('image/jpeg', calidad).split(',')[1];
   } catch { throw new Error('No se pudo abrir esa imagen. Probá con una foto JPG o PNG.'); }
   finally { URL.revokeObjectURL(url); }
@@ -484,23 +532,32 @@ Devolvé una fila por cada cosa entregada a cada persona:
 - cantidad: el número entregado; si no figura, 1.
 - fecha: fecha de esa entrega en formato dd/mm/aaaa; si solo hay una fecha general en la planilla, usala en todas las filas; si no hay, vacío.
 - nota: algo escrito a mano que aclare la entrega (por ejemplo "usado", "canje"); si no hay, vacío.
+Leé la planilla entera, renglón por renglón de arriba hacia abajo, sin saltear ninguno: también los renglones escritos a mano, los del final de la hoja y los que estén tachados a medias o cortados. Si un dato cuesta leerlo, transcribí lo que se vea y poné "dudoso" en nota; no dejes afuera el renglón.
+Escribí el nombre de la persona con espacios entre apellido y nombre aunque en la hoja esté todo junto.
 Si la planilla es de una sola persona, repetí la persona en cada fila. Si es una tabla con una columna por prenda, cada tilde o cantidad en la fila de una persona es una entrega de esa prenda.
 Poné en fecha_general la fecha general de la planilla si la hay.
+En renglones poné cuántos renglones con entregas tiene la hoja (para controlar que no falte ninguno).
+En giro poné cuántos grados hay que girar la foto en el sentido de las agujas del reloj para que el texto quede derecho: "0" si ya está derecha, "90", "180" o "270".
 No inventes datos: lo que no se lea, dejalo vacío o poné [ilegible]. No transcribas DNI, CUIL, teléfonos, direcciones ni firmas.`;
 const SCHEMA = { type: 'OBJECT', properties: {
-  fecha_general: { type: 'STRING' },
+  fecha_general: { type: 'STRING' }, renglones: { type: 'STRING' }, giro: { type: 'STRING', enum: ['0', '90', '180', '270'] },
   filas: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
     persona: { type: 'STRING' }, prenda: { type: 'STRING' }, talle: { type: 'STRING' }, cantidad: { type: 'STRING' }, fecha: { type: 'STRING' }, nota: { type: 'STRING' }
   }, required: ['persona', 'prenda', 'cantidad', 'fecha'] } }
-}, required: ['filas'] };
-async function leerPlanilla(base64) {
-  if (DEMO) { await new Promise(r => setTimeout(r, 400)); return demoLectura(); }
+}, required: ['giro', 'renglones', 'filas'] };
+const MODELO = 'gemini-3.8-flash';
+async function leerPlanilla(base64, giro = 0) {
+  if (DEMO) { await new Promise(r => setTimeout(r, 400)); return demoLectura(giro); }
   const claves = await clavesGemini();
   if (!claves.length) throw new Error('No hay claves de Gemini configuradas en Control de remitos.');
   for (const k of claves) {
     if (k.until > Date.now()) continue;
     try {
-      const datos = geminiTranscriptionData(await requestGeminiTranscription({ key: k.value, base64, modelId: '', prompt: PROMPT, responseSchema: SCHEMA }));
+      // Primero el modelo que mejor lee (Flash); si esa clave no lo tiene, el automático
+      let json;
+      try { json = await requestGeminiTranscription({ key: k.value, base64, modelId: MODELO, prompt: PROMPT, responseSchema: SCHEMA }); }
+      catch (e) { if (e instanceof GeminiQuotaError || !/404/.test(e.message || '')) throw e; json = await requestGeminiTranscription({ key: k.value, base64, modelId: '', prompt: PROMPT, responseSchema: SCHEMA }); }
+      const datos = geminiTranscriptionData(json);
       if (!Array.isArray(datos?.filas)) throw new Error('Gemini no devolvió una lista de filas.');
       return datos;
     } catch (e) { if (!(e instanceof GeminiQuotaError)) throw e; }
@@ -509,8 +566,8 @@ async function leerPlanilla(base64) {
 }
 
 /* ---------- cargar (foto de planilla o a mano) ---------- */
-const cg = { turno: 0, jpeg: '', nombre: '' };
-const filaHtml = (f = {}) => `<div class="fila">
+const cg = { turno: 0, jpeg: '', nombre: '', file: null, giro: 0 };
+const filaHtml = (f = {}) => `<div class="fila${f.duda ? ' duda' : ''}">${f.duda ? `<div class="duda-txt">⚠️ ${esc(f.duda)}</div>` : ''}
   <span data-lbl="Persona"><input data-c="persona" list="dlPersonas" value="${esc(f.persona)}" placeholder="Apellido y nombre"></span>
   <span data-lbl="Qué se entregó"><input data-c="prenda" list="dlPrendas" value="${esc(f.prenda)}" placeholder="ej. Botines"></span>
   <span data-lbl="Talle"><input data-c="talle" value="${esc(f.talle)}"></span>
@@ -524,39 +581,82 @@ function abrirCarga({ foto = '', titulo = 'Cargar a mano' } = {}) {
   $('cgFecha').value = foto ? '' : hoyIso();
   $('cgFilas').innerHTML = foto ? '' : filaHtml({ cantidad: '1' });
   $('cgCaja').classList.toggle('con-foto', !!foto); $('cgFoto').hidden = !foto;
-  $('cgFoto').innerHTML = foto ? `<img src="data:image/jpeg;base64,${foto}" alt="Foto de la planilla" title="Tocá para agrandar">` : '';
+  pintarFotoCarga(foto);
   $('cgGuardar').disabled = false;
   if (!$('cgDlg').open) $('cgDlg').showModal();
   if (!foto) $('cgFilas').querySelector('input').focus();
 }
-$('manoBtn').onclick = () => { cg.jpeg = ''; abrirCarga(); };
+function pintarFotoCarga(foto) {
+  $('cgFoto').innerHTML = foto ? `<div class="cg-fotobar"><button type="button" class="btn sm" id="cgGirar" title="Girar la foto y leerla de nuevo">↻ Girar foto</button></div><img src="data:image/jpeg;base64,${foto}" alt="Foto de la planilla" title="Tocá para agrandar">` : '';
+}
+$('manoBtn').onclick = () => { cg.jpeg = ''; cg.file = null; abrirCarga(); };
 $('subirBtn').onclick = () => { $('cgFile').value = ''; $('cgFile').click(); };
 $('cgFile').addEventListener('change', async () => {
   const file = $('cgFile').files[0]; if (!file) return;
   if (!DEMO && !st.room) { alert('Falta conectar la sincronización del planificador.'); return; }
   let chica;
   try { chica = await fotoJpeg(file, 1250, .72); } catch (e) { alert(e.message); return; }
-  cg.jpeg = chica; cg.nombre = file.name;
+  cg.jpeg = chica; cg.nombre = file.name; cg.file = file; cg.giro = 0;
   abrirCarga({ foto: chica, titulo: 'Planilla de entrega' });
+  leerCarga(true);
+});
+// Lee la foto (con el giro elegido). Si Gemini dice que está chueca, la endereza una vez y la lee de nuevo.
+async function leerCarga(auto) {
   const turno = cg.turno;
-  $('cgEstado').innerHTML = '<div class="aviso">Leyendo la planilla… puede tardar un minuto.</div>';
+  const estado = t => { if (turno === cg.turno) $('cgEstado').innerHTML = `<div class="aviso">${t}</div>`; };
+  estado('Leyendo la planilla… puede tardar un minuto.');
   $('cgGuardar').disabled = true;
   try {
-    const datos = await leerPlanilla(await fotoJpeg(file, 1600, .89));
+    let datos = await leerPlanilla(await fotoJpeg(cg.file, 2000, .9, cg.giro), cg.giro);
     if (turno !== cg.turno) return;
-    const general = leerFecha(datos.fecha_general);
-    $('cgFecha').value = general;
-    const filas = datos.filas.filter(f => text(f.persona) || text(f.prenda)).map(f => ({ persona: text(f.persona), prenda: [text(f.prenda), text(f.nota)].filter(Boolean).join(' · '),
-      talle: text(f.talle), cantidad: num(f.cantidad) ?? 1, fecha: leerFecha(f.fecha) }));
-    $('cgFilas').innerHTML = filas.map(filaHtml).join('') || filaHtml({ cantidad: '1' });
-    const sinFecha = filas.some(f => !f.fecha) && !general;
-    $('cgEstado').innerHTML = `<div class="aviso">Leí ${filas.length} ${filas.length === 1 ? 'entrega' : 'entregas'}. Comparalas con la foto y corregí lo que esté mal antes de guardar.${sinFecha ? ' <b>Falta la fecha en algunas filas:</b> ponela arriba o en cada fila.' : ''}</div>`;
+    let girada = false;
+    const g = Number(datos.giro) || 0;
+    if (auto && [90, 180, 270].includes(g)) {
+      const antes = cg.giro, giro = (cg.giro + g) % 360;
+      estado('La foto estaba girada: la enderecé y la leo de nuevo…');
+      const otra = await leerPlanilla(await fotoJpeg(cg.file, 2000, .9, giro), giro);
+      if (turno !== cg.turno) return;
+      // Si derecha sigue pareciendo girada, se queda la primera lectura
+      if (!(Number(otra.giro) > 0)) { datos = otra; cg.giro = giro; girada = true; cg.jpeg = await fotoJpeg(cg.file, 1250, .72, giro); pintarFotoCarga(cg.jpeg); }
+      else cg.giro = antes;
+    }
+    if (turno !== cg.turno) return;
+    llenarCarga(datos, girada);
   } catch (e) {
     if (turno !== cg.turno) return;
-    $('cgEstado').innerHTML = `<div class="aviso mal">${esc(e.message || 'No se pudo leer la planilla.')} Podés cargarla a mano mirando la foto.</div>`;
+    $('cgEstado').innerHTML = `<div class="aviso mal">${esc(e.message || 'No se pudo leer la planilla.')} Podés cargarla a mano mirando la foto, o tocar ↻ Girar foto si está de costado.</div>`;
     if (!$('cgFilas').children.length) $('cgFilas').innerHTML = filaHtml({ cantidad: '1' });
   }
-  $('cgGuardar').disabled = false;
+  if (turno === cg.turno) $('cgGuardar').disabled = false;
+}
+function llenarCarga(datos, girada) {
+  const general = leerFecha(datos.fecha_general);
+  $('cgFecha').value = general;
+  // Si el nombre ya está cargado escrito de otra forma (junto, separado, al revés), se usa el que ya existe
+  const todas = entregas(), ns = nombres(todas), clave = unirPersonas([...todas.map(e => e.persona), ...datos.filas.map(f => text(f.persona))]);
+  const conocido = new Map(); for (const e of todas) conocido.set(clave(e.persona), ns.get(e.pkey) || e.persona);
+  const filas = datos.filas.filter(f => text(f.persona) || text(f.prenda)).map(f => {
+    const leida = text(f.persona), persona = conocido.get(clave(leida)) || leida, nota = text(f.nota);
+    const dudosa = /dudos|ilegible/i.test(`${nota} ${f.prenda} ${f.persona} ${f.cantidad}`);
+    return { persona, prenda: [text(f.prenda), nota.replace(/\bdudos[oa]\b/i, '').replace(/^[\s·,.-]+|[\s·,.-]+$/g, '')].filter(Boolean).join(' · '),
+      talle: text(f.talle), cantidad: num(f.cantidad) ?? 1, fecha: leerFecha(f.fecha), duda: dudosa ? 'Costó leer este renglón: revisalo con la foto.' : '' };
+  });
+  $('cgFilas').innerHTML = filas.map(filaHtml).join('') || filaHtml({ cantidad: '1' });
+  const sinFecha = filas.some(f => !f.fecha) && !general;
+  const esperados = num(datos.renglones), dudas = filas.filter(f => f.duda).length;
+  $('cgEstado').innerHTML = `<div class="aviso">${girada ? 'La foto estaba girada y la enderecé. ' : ''}Leí ${filas.length} ${filas.length === 1 ? 'entrega' : 'entregas'}. Comparalas con la foto y corregí lo que esté mal antes de guardar.`
+    + (esperados > filas.length ? ` <b>Ojo: la hoja parece tener ${esperados} renglones y leí ${filas.length}.</b> Fijate cuál falta y agregalo con ➕ Agregar fila.` : '')
+    + (dudas ? ` <b>${dudas} ${dudas === 1 ? 'renglón está marcado' : 'renglones están marcados'} en amarillo</b> porque costó ${dudas === 1 ? 'leerlo' : 'leerlos'}.` : '')
+    + (sinFecha ? ' <b>Falta la fecha en algunas filas:</b> ponela arriba o en cada fila.' : '') + '</div>';
+}
+$('cgFoto').addEventListener('click', async e => {
+  if (!e.target.closest('#cgGirar') || !cg.file) return;
+  const hayDatos = [...$('cgFilas').querySelectorAll('input')].some(i => i.dataset.c !== 'cantidad' && i.value);
+  if (hayDatos && !confirm('Giro la foto y la leo de nuevo. Lo que corregiste en las filas se pierde. ¿Sigo?')) return;
+  cg.giro = (cg.giro + 90) % 360;
+  cg.jpeg = await fotoJpeg(cg.file, 1250, .72, cg.giro); pintarFotoCarga(cg.jpeg);
+  $('cgFilas').innerHTML = '';
+  leerCarga(false);
 });
 $('cgCerrar').onclick = () => $('cgDlg').close();
 $('cgDlg').addEventListener('close', () => { cg.turno++; cg.jpeg = ''; });
@@ -648,8 +748,9 @@ function demoFoto() {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="380"><rect width="100%" height="100%" fill="#fffdf6"/><text x="30" y="50" font-size="22" font-weight="bold">PLANILLA DE ENTREGA DE ROPA Y EPP</text><text x="30" y="90" font-size="16">Fecha: 10/12/2026</text>${['Gómez Juan · Pantalón · 44 · 2', 'Gómez Juan · Camisa · L · 2', 'Gómez Juan · Botines · 42 · 1', 'Ruiz Ana · Casco · – · 1'].map((t, i) => `<text x="30" y="${140 + i * 40}" font-size="17">${t}</text>`).join('')}</svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
-function demoLectura() {
-  return { fecha_general: '10/12/2026', filas: [
+function demoLectura(giro = 0) {
+  return { giro: DEMO_GIRO && giro === 0 ? '90' : '0', renglones: '5', fecha_general: '10/12/2026', filas: [
+    { persona: 'Corimayooctavio', prenda: 'Guantes', talle: '', cantidad: '2', fecha: '', nota: 'dudoso' },
     { persona: 'Gómez Juan', prenda: 'Pantalón grafa', talle: '44', cantidad: '2', fecha: '', nota: '' },
     { persona: 'Gómez Juan', prenda: 'Camisa grafa', talle: 'L', cantidad: '2', fecha: '', nota: '' },
     { persona: 'Gómez Juan', prenda: 'Botines de seguridad', talle: '42', cantidad: '1', fecha: '', nota: '' },
@@ -671,7 +772,7 @@ function cargarDemo() {
     'epp-a': { tipo: 'ropa_epp', creado: 1, foto: true, filas: {
       f1: F('Pérez Carlos', 'Pantalón grafa', '44', 2, hace(7)), f2: F('Pérez Carlos', 'Camisa grafa', 'L', 2, hace(7)),
       f3: F('Pérez Carlos', 'Botines de seguridad', '41', 1, hace(5.5)), f4: F('López Marta', 'Casco blanco', '', 1, hace(2)) } },
-    'epp-b': { tipo: 'ropa_epp', creado: 2, foto: false, filas: { f1: F('López Marta', 'Guantes vaqueta', '', 2, hace(6.2)), f2: F('Pérez Carlos', 'Pantalón grafa', '44', 2, hace(1)) } },
+    'epp-b': { tipo: 'ropa_epp', creado: 2, foto: false, filas: { f1: F('López Marta', 'Guantes vaqueta', '', 2, hace(6.2)), f2: F('Pérez Carlos', 'Pantalón grafa', '44', 2, hace(1)), f3: F('Corimayo Octavio', 'Camisa grafa', 'M', 1, hace(3)), f4: F('OCTAVIO CORIMAYO', 'Botines', '42', 1, hace(6.5)) } },
     r1: { version: 1, numero_remito: '000340', fecha: verFecha(hace(4)), persona: 'Díaz Jorge', obra_o_vehiculo: 'A cargo', lines: {
       l1: { order: 0, descripcion: 'Arnés completo Delta Plus', cantidad: '1', rubro: 'epp_sujecion' },
       l2: { order: 1, descripcion: 'Soga de vida x 10 m', cantidad: '1', rubro: 'epp_sujecion' },
