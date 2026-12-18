@@ -38,6 +38,15 @@ button.card{cursor:pointer} button.card.act{outline:2px solid var(--ink)}
 .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:12px}
 .filters label{display:flex;flex-direction:column;font-size:11.5px;color:var(--ink-soft);gap:3px}
 .filters input,.filters select{border:1px solid var(--line);border-radius:var(--radius);padding:6px 8px;min-height:32px;background:#fff}
+.elem{position:relative}
+.elem summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:var(--radius);padding:6px 28px 6px 8px;min-height:32px;background:#fff;color:var(--ink);font-size:13px;min-width:230px;max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+.elem summary::-webkit-details-marker{display:none}
+.elem summary::after{content:'▾';position:absolute;right:9px;top:6px;color:var(--ink-soft)}
+.elem[open] summary{border-color:var(--ink)}
+.elem-pop{position:absolute;z-index:20;top:calc(100% + 4px);left:0;width:min(440px,92vw);background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:10px 12px}
+.elem-pop .inf-atajos{margin-bottom:8px}
+.elem-pop .inf-tipos label{color:var(--ink);flex-direction:row;align-items:center;gap:7px;font-size:13px;padding:3px 0}
+.elem-pop .pie{margin-top:8px;justify-content:flex-end}
 .filters .chk{flex-direction:row;align-items:center;gap:6px;font-size:12.5px;color:var(--ink);min-height:32px}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px;flex-wrap:wrap}
 .tabs button{border:none;background:none;padding:8px 12px;border-bottom:2px solid transparent;color:var(--ink-soft);font-weight:500}
@@ -135,7 +144,50 @@ tr.nueva td{background:#F3F8F6}
   .box{border-color:#bbb}
   .wrap{padding:0;max-width:none}
   tr.doble td,.cruz td.doble,.tag{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.con-doc .wrap,body.con-doc dialog{display:none!important}
+  body.con-doc .doc{display:block}
 }
+/* ---------- diálogo del informe ---------- */
+#infDlg{width:640px}
+.inf-f{padding:12px 16px 14px;overflow:auto;max-height:calc(94vh - 50px)}
+.inf-f fieldset{border:1px solid var(--line);border-radius:8px;padding:8px 12px 10px;margin:0 0 10px}
+.inf-f legend{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);font-weight:600;padding:0 4px}
+.inf-f .op{display:flex;gap:8px;align-items:flex-start;padding:6px 0;cursor:pointer}
+.inf-f .op input{margin-top:3px}
+.inf-f .op small{display:block;color:var(--ink-soft);font-size:12px}
+.inf-atajos{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.inf-tipos{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:4px 10px}
+.inf-tipos label,.inf-f .chk{display:flex;gap:6px;align-items:center;font-size:13px;padding:2px 0;cursor:pointer}
+.inf-alcance{font-size:12.5px;color:var(--ink-soft);margin:2px 0 6px}
+/* ---------- documento impreso ---------- */
+.doc{display:none;font-family:Arial,Helvetica,sans-serif;color:#000;font-size:11px;line-height:1.35}
+@page{size:A4 portrait;margin:12mm 12mm 15mm;
+  @bottom-left{content:"RPM Construcciones · Ropa de trabajo y EPP";font:8.5px Arial,sans-serif;color:#555}
+  @bottom-right{content:"Página " counter(page) " de " counter(pages);font:8.5px Arial,sans-serif;color:#555}}
+.doc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.doc td,.doc th{font-family:Arial,Helvetica,sans-serif}
+.d-memb{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:2.5px solid #1F3B82;padding-bottom:7px;margin-bottom:12px}
+.d-memb img{width:165px;height:auto;display:block}
+.d-memb-txt{text-align:right;font-size:9.5px;color:#333;line-height:1.4}
+.d-memb-txt b{display:block;font-size:11px;color:#1F3B82;letter-spacing:.04em;text-transform:uppercase}
+.d-tit{font-size:16px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;margin:0 0 8px;color:#111}
+.d-datos{width:100%;border-collapse:collapse;margin-bottom:12px}
+.d-datos td{border:1px solid #999;padding:4px 7px;font-size:10.5px;vertical-align:top}
+.d-datos td.k{background:#EEF1F6;font-weight:700;width:22%;white-space:nowrap}
+.d-sec{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:#1F3B82;margin:14px 0 5px;border-bottom:1px solid #1F3B82;padding-bottom:2px}
+.d-tab{width:100%;border-collapse:collapse}
+.d-tab th{background:#E3E8F0;border:1px solid #888;padding:5px 6px;font-size:9.5px;text-transform:uppercase;text-align:left;font-weight:700}
+.d-tab td{border:1px solid #999;padding:4px 6px;font-size:10.5px;vertical-align:top}
+.d-tab td.c,.d-tab th.c{text-align:center}
+.d-tab td.f{white-space:nowrap}
+.d-tab td.d-pers{font-weight:700;background:#F6F7F9}
+.d-tab tbody{break-inside:avoid;page-break-inside:avoid}
+.d-tab small{display:block;color:#444;font-size:9px}
+.d-tab .venc{font-weight:700}
+.d-nota{font-size:9.5px;color:#333;margin-top:8px}
+.d-firmas{display:flex;gap:40px;margin-top:46px;break-inside:avoid}
+.d-firmas div{flex:1;border-top:1px solid #000;padding-top:4px;text-align:center;font-size:10px}
+
 </style>
 </head>
 <body>
@@ -159,12 +211,12 @@ tr.nueva td{background:#F3F8F6}
 
   <div class="filters">
     <label>Persona<select id="fPersona"><option value="">Todas las personas</option></select></label>
-    <label>Qué mostrar<select id="fQue">
-      <option value="">Todo (ropa y EPP)</option>
-      <option value="ropa">Solo ropa: camisa, pantalón y botines</option>
-      <option value="ropa+">Ropa con campera y ropa de lluvia</option>
-      <option value="epp">Solo EPP (sin la ropa)</option>
-    </select></label>
+    <label>Elementos que quiero ver<details class="elem" id="fElem"><summary id="fElemTxt">Todos</summary>
+      <div class="elem-pop">
+        <div class="inf-atajos"><button type="button" class="btn sm" data-atajo="todo">Todos</button><button type="button" class="btn sm" data-atajo="ropa">Camisa, pantalón y botines</button><button type="button" class="btn sm" data-atajo="ropa+">Ropa con campera y lluvia</button><button type="button" class="btn sm" data-atajo="epp">Solo EPP</button><button type="button" class="btn sm" data-atajo="nada">Ninguno</button></div>
+        <div class="inf-tipos" id="fElemLista"></div>
+        <div class="pie"><button type="button" class="btn sm pri" id="fElemListo">Listo</button></div>
+      </div></details></label>
     <label>Buscar<input type="search" id="fBuscar" placeholder="ej. botines"></label>
     <label class="chk"><input type="checkbox" id="fRemitos"> Sumar también el EPP de los remitos</label>
     <button class="btn sm" id="fLimpiar">Limpiar filtros</button>
@@ -195,6 +247,28 @@ tr.nueva td{background:#F3F8F6}
     </form>
   </div>
 </dialog>
+
+<dialog id="infDlg">
+  <div class="dlg-h"><b>Informe para imprimir</b><button class="btn sm" id="infCerrar">Cancelar</button></div>
+  <form id="infForm" class="inf-f" novalidate>
+    <fieldset><legend>Qué informe</legend>
+      <label class="op"><input type="radio" name="infTipo" value="repo" checked><span><b>Personal que necesita reposición</b><small>Quiénes no tienen al día lo que elijas abajo (por ejemplo botines, camisa y pantalón), con el talle, la última entrega y desde cuándo le corresponde. Al principio, el total por cosa y por talle.</small></span></label>
+      <label class="op"><input type="radio" name="infTipo" value="estado"><span><b>Estado de las entregas</b><small>Todo lo que tiene cada persona: última entrega, cantidad y próxima entrega.</small></span></label>
+    </fieldset>
+    <fieldset><legend>Qué cosas</legend>
+      <div class="inf-atajos"><button type="button" class="btn sm" data-set="ropa">Camisa, pantalón y botines</button><button type="button" class="btn sm" data-set="todo">Todo</button><button type="button" class="btn sm" data-set="nada">Ninguna</button></div>
+      <div class="inf-tipos" id="infTipos"></div>
+    </fieldset>
+    <fieldset id="infOpRepo"><legend>A quiénes sumar</legend>
+      <label class="chk"><input type="checkbox" id="infPronto" checked> También a quienes les toca en los próximos 30 días</label>
+      <label class="chk"><input type="checkbox" id="infSinReg"> También a quienes no tienen ninguna entrega registrada de eso</label>
+    </fieldset>
+    <div class="inf-alcance" id="infAlcance"></div>
+    <div id="infAviso"></div>
+    <div class="pie"><span></span><button type="submit" class="btn pri">🖨️ Ver e imprimir</button></div>
+  </form>
+</dialog>
+<div class="doc" id="doc"></div>
 
 <dialog id="fotoDlg">
   <div class="dlg-h"><b id="fotoTit">Foto</b><span><button class="btn sm" id="fotoZoom">🔍 Tamaño real</button> <button class="btn sm" id="fotoCerrar">Cerrar</button></span></div>
@@ -297,7 +371,7 @@ const TIPOS = [
   [/PANTAL/, 'Pantalón'], [/CAMISA/, 'Camisa'], [/CAMPER|PARKA/, 'Campera'], [/BUZO/, 'Buzo'], [/POLAR/, 'Polar'],
   [/REMERA/, 'Remera'], [/CHOMBA/, 'Chomba'], [/MAMELUCO|OVEROL|ENTERITO/, 'Mameluco'], [/BOTIN/, 'Botines'],
   [/BOTA/, 'Botas'], [/ZAPAT/, 'Zapatos'], [/CASCO/, 'Casco'], [/GUANTE/, 'Guantes'], [/ANTEOJ|GAFA|LENTE|ANTIPARR|OCULAR/, 'Anteojos'],
-  [/AUDITIV|TAPON|OREJER/, 'Protector auditivo'], [/CHALECO/, 'Chaleco'], [/FAJA|LUMBAR/, 'Faja'], [/ARNE/, 'Arnés'],
+  [/AUDITIV|ENDOAURAL|TAPON|OREJER/, 'Protector auditivo'], [/CHALECO/, 'Chaleco'], [/FAJA|LUMBAR/, 'Faja'], [/ARNE/, 'Arnés'],
   [/CABO DE VIDA|COLA DE AMARRE|COLA DE AVORRE/, 'Cabo de vida'], [/IMPERMEAB/, 'Ropa de lluvia'],
   [/GORR/, 'Gorro'], [/BARBIJO|MASCAR|RESPIRAD|SOLDAR/, 'Barbijo / máscara'], [/DELANTAL/, 'Delantal'], [/PROTECTOR SOLAR/, 'Protector solar']
 ];
@@ -414,10 +488,20 @@ function nombres(lista) {
 }
 // "Qué mostrar": la ropa es camisa, pantalón y botines (con campera y ropa de lluvia si se elige).
 const ROPA = ['Camisa', 'Pantalón', 'Botines'], ROPA_MAS = [...ROPA, 'Campera', 'Ropa de lluvia', 'Mameluco'];
-const QUE = { '': 'Todo (ropa y EPP)', ropa: 'Solo ropa: camisa, pantalón y botines', 'ropa+': 'Ropa con campera y ropa de lluvia', epp: 'Solo EPP (sin la ropa)' };
-function pasaQue(tipo) {
-  const q = $('fQue').value;
-  return !q || (q === 'ropa' ? ROPA.includes(tipo) : q === 'ropa+' ? ROPA_MAS.includes(tipo) : !ROPA_MAS.includes(tipo));
+// Elementos elegidos: null = todos. Se recuerdan en este navegador.
+function pasaQue(tipo) { return !st.sel || st.sel.has(tipo); }
+const elemTxt = () => !st.sel ? 'Todos' : !st.sel.size ? 'Ninguno' : ordenTipos(st.sel).join(', ');
+function guardarSel() { try { st.sel ? localStorage.setItem('ropaEpp.elem', JSON.stringify([...st.sel])) : localStorage.removeItem('ropaEpp.elem'); } catch {} }
+function pintarElem(todas) {
+  const tipos = ordenTipos(new Set(todas.map(e => e.tipo)));
+  const html = tipos.map(t => `<label><input type="checkbox" value="${esc(t)}"${pasaQue(t) ? ' checked' : ''}> ${esc(t)}</label>`).join('');
+  if ($('fElemLista').dataset.html !== html) { $('fElemLista').innerHTML = html; $('fElemLista').dataset.html = html; }
+  $('fElemTxt').textContent = elemTxt(); $('fElemTxt').title = elemTxt();
+}
+function elegirElem(lista) {
+  const todos = [...$('fElemLista').querySelectorAll('input')].map(i => i.value);
+  st.sel = lista === null || lista.length === todos.length && todos.every(t => lista.includes(t)) ? null : new Set(lista);
+  guardarSel(); render();
 }
 function filtrar(lista) {
   const p = $('fPersona').value, q = normalize($('fBuscar').value);
@@ -480,6 +564,7 @@ function render() {
   if (st.tab === 'informe') renderInforme(prox); else if (st.tab === 'corregir') renderCorregir(); else renderEntregas(lista);
 }
 function pintarPersonas(todas) {
+  pintarElem(todas);
   const sel = $('fPersona'), actual = sel.value, ns = nombres(todas);
   const html = '<option value="">Todas las personas</option>' + [...ns].sort((a, b) => a[1].localeCompare(b[1], 'es')).map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('');
   if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; sel.value = ns.has(actual) ? actual : ''; }
@@ -854,19 +939,117 @@ $('cards').onclick = e => { const b = e.target.closest('[data-estado]'); if (!b)
 $('tabs').onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) { st.tab = b.dataset.tab; render(); } };
 for (const id of ['fPersona', 'fRemitos']) $(id).addEventListener('change', render);
 $('fBuscar').addEventListener('input', render);
-$('fLimpiar').onclick = () => { $('fPersona').value = ''; $('fBuscar').value = ''; $('fQue').value = ''; $('fRemitos').checked = false; st.estado = ''; st.doble = false; try { localStorage.removeItem('ropaEpp.que'); } catch {} render(); };
-try { const q = localStorage.getItem('ropaEpp.que'); if (q && q in QUE) $('fQue').value = q; } catch {}
-$('fQue').addEventListener('change', () => { try { localStorage.setItem('ropaEpp.que', $('fQue').value); } catch {} render(); });
+$('fLimpiar').onclick = () => { $('fPersona').value = ''; $('fBuscar').value = ''; st.sel = null; guardarSel(); $('fRemitos').checked = false; st.estado = ''; st.doble = false; render(); };
+try { const g = JSON.parse(localStorage.getItem('ropaEpp.elem') || 'null'); if (Array.isArray(g)) st.sel = new Set(g); } catch {}
+$('fElemLista').addEventListener('change', () => elegirElem([...$('fElemLista').querySelectorAll('input:checked')].map(i => i.value)));
+$('fElem').addEventListener('click', e => {
+  const b = e.target.closest('[data-atajo]'); if (!b) return;
+  const todos = [...$('fElemLista').querySelectorAll('input')].map(i => i.value), a = b.dataset.atajo;
+  elegirElem(a === 'todo' ? null : a === 'nada' ? [] : a === 'ropa' ? ROPA : a === 'ropa+' ? ROPA_MAS : todos.filter(t => !ROPA_MAS.includes(t)));
+});
+$('fElemListo').onclick = () => $('fElem').open = false;
+document.addEventListener('click', e => { if ($('fElem').open && !e.target.closest('#fElem')) $('fElem').open = false; });
 
 /* ---------- informe impreso y Excel ---------- */
+// El informe impreso es un documento aparte (con membrete), armado con lo que se elige en el cuadro.
+const ORDEN_T = ['Camisa', 'Pantalón', 'Botines', 'Campera', 'Ropa de lluvia', 'Mameluco'];
+const ordenTipos = l => [...l].sort((a, b) => ((ORDEN_T.indexOf(a) + 1 || 99) - (ORDEN_T.indexOf(b) + 1 || 99)) || a.localeCompare(b, 'es'));
+const quienTxt = () => { const p = $('fPersona'); return p.value ? p.options[p.selectedIndex].text : 'Todo el personal'; };
+function marcarTipos(lista) { $('infTipos').querySelectorAll('input').forEach(i => { i.checked = lista.includes(i.value); }); }
 $('printBtn').onclick = () => {
-  const p = $('fPersona'), quien = p.value ? p.options[p.selectedIndex].text : 'Todo el personal';
-  const que = $('fQue').value;
-  $('printHead').innerHTML = `<h1>Ropa de trabajo y EPP: ${que === 'ropa' || que === 'ropa+' ? 'entregas de ropa' : 'próximas entregas'}</h1><div>${esc(quien)} · ${esc(QUE[que])}${st.estado ? ' · ' + esc(ETQ[st.estado]) : ''}${st.doble ? ' · solo más de uno el mismo día' : ''} · generado el ${new Date().toLocaleDateString('es-AR')}</div><div>Toca entregar de nuevo a los ${MESES} meses de la última entrega de cada cosa.</div>`;
-  if (st.tab !== 'informe') st.tab = 'informe';
-  render();
-  setTimeout(() => window.print(), 50);
+  if (!DEMO && !st.ready) { alert('Todavía se están leyendo las entregas.'); return; }
+  const tipos = ordenTipos(new Set(entregas().map(e => e.tipo)));
+  const pre = st.sel ? [...st.sel] : st.infSel || ROPA;
+  $('infTipos').innerHTML = tipos.map(t => `<label><input type="checkbox" value="${esc(t)}"> ${esc(t)}</label>`).join('');
+  marcarTipos(pre);
+  $('infAlcance').innerHTML = `Personas: <b>${esc(quienTxt())}</b>${$('fPersona').value ? '' : ' (para una sola persona, elegila antes en el filtro Persona)'}.${$('fRemitos').checked ? ' Incluye el EPP de los remitos.' : ''}`;
+  $('infAviso').innerHTML = '';
+  infTipoCambio();
+  $('infDlg').showModal();
 };
+function infTipoCambio() { $('infOpRepo').style.display = $('infForm').infTipo.value === 'repo' ? '' : 'none'; }
+$('infForm').addEventListener('change', e => { if (e.target.name === 'infTipo') infTipoCambio(); });
+$('infCerrar').onclick = () => $('infDlg').close();
+$('infForm').addEventListener('click', e => {
+  const b = e.target.closest('[data-set]'); if (!b) return;
+  const todos = [...$('infTipos').querySelectorAll('input')].map(i => i.value);
+  marcarTipos(b.dataset.set === 'ropa' ? ROPA : b.dataset.set === 'todo' ? todos : []);
+});
+$('infForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const sel = [...$('infTipos').querySelectorAll('input:checked')].map(i => i.value);
+  if (!sel.length) { $('infAviso').innerHTML = '<div class="aviso mal">Elegí al menos una cosa.</div>'; return; }
+  st.infSel = sel;
+  const tipo = $('infForm').infTipo.value;
+  $('doc').innerHTML = tipo === 'repo' ? docReposicion(sel, $('infPronto').checked, $('infSinReg').checked) : docEstado(sel);
+  $('infDlg').close();
+  document.body.classList.add('con-doc');
+  setTimeout(() => window.print(), 150);
+});
+window.addEventListener('afterprint', () => document.body.classList.remove('con-doc'));
+
+const hoyTxt = () => new Date().toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+function situacion(e) {
+  if (e.estado === 'sinreg') return 'Sin entrega registrada';
+  if (e.estado === 'sinf') return 'Sin fecha de entrega';
+  if (e.estado === 'vencido') return e.dias === 0 ? 'Corresponde hoy' : 'Vencida hace ' + hace(-e.dias);
+  if (e.estado === 'pronto') return 'Vence en ' + e.dias + (e.dias === 1 ? ' día' : ' días');
+  return 'Al día';
+}
+const membrete = () => `<div class="d-memb"><img src="logo-rpm.png" alt="RPM Construcciones"><div class="d-memb-txt"><b>Ropa de trabajo y EPP</b>Control de entregas al personal<br>Emitido el ${hoyTxt()}</div></div>`;
+const datosDoc = filas => `<table class="d-datos"><tbody>${filas.map(([k, v]) => `<tr><td class="k">${k}</td><td>${v}</td></tr>`).join('')}</tbody></table>`;
+const firmas = () => '<div class="d-firmas"><div>Elaboró<br>Firma y aclaración</div><div>Revisó<br>Firma y aclaración</div></div>';
+function baseInforme(sel) {
+  const todas = entregas(), ns = nombres(todas), p = $('fPersona').value;
+  const lista = todas.filter(e => !p || e.pkey === p);
+  return { ns, lista, prox: proximas(lista).filter(e => sel.includes(e.tipo)), personas: [...new Set(lista.map(e => e.pkey))] };
+}
+function porPersona(filas, ns, sel) {
+  const g = new Map();
+  for (const e of filas) { if (!g.has(e.pkey)) g.set(e.pkey, []); g.get(e.pkey).push(e); }
+  return [...g].sort((a, b) => (ns.get(a[0]) || '').localeCompare(ns.get(b[0]) || '', 'es'))
+    .map(([k, es]) => [k, es.sort((a, b) => sel.indexOf(a.tipo) - sel.indexOf(b.tipo))]);
+}
+function docReposicion(sel, conPronto, conSinReg) {
+  const { ns, prox, personas } = baseInforme(sel);
+  const filas = prox.filter(e => e.estado === 'vencido' || (conPronto && e.estado === 'pronto') || (conSinReg && e.estado === 'sinf'));
+  if (conSinReg) for (const k of personas) for (const t of sel) if (!prox.some(e => e.pkey === k && e.tipo === t)) filas.push({ pkey: k, tipo: t, prenda: t, talle: '', fecha: '', vence: '', estado: 'sinreg' });
+  const grupos = porPersona(filas, ns, sel);
+  // Total por cosa y por talle (sirve para pedir la ropa).
+  const resumen = sel.map(t => {
+    const de = filas.filter(e => e.tipo === t), talles = new Map();
+    for (const e of de) { const k = e.talle || 's/talle'; talles.set(k, (talles.get(k) || 0) + 1); }
+    const tl = [...talles].sort((a, b) => a[0].localeCompare(b[0], 'es', { numeric: true })).map(([k, n]) => `${esc(k)}: ${n}`).join(' · ');
+    return `<tr><td>${esc(t)}</td><td class="c">${de.length}</td><td>${tl || '–'}</td></tr>`;
+  }).join('');
+  let n = 0;
+  const cuerpo = grupos.map(([k, es]) => `<tbody>${es.map((e, i) => `<tr>${i === 0 ? `<td class="c" rowspan="${es.length}">${++n}</td><td class="d-pers" rowspan="${es.length}">${esc(ns.get(k))}</td>` : ''}
+    <td>${esc(e.tipo)}${e.prenda && e.prenda !== e.tipo ? `<small>${esc(e.prenda)}</small>` : ''}</td><td class="c">${esc(e.talle || '–')}</td>
+    <td class="f">${esc(verFecha(e.fecha) || '–')}</td><td class="f">${esc(verFecha(e.vence) || '–')}</td><td class="${e.estado === 'vencido' ? 'venc' : ''}">${situacion(e)}</td></tr>`).join('')}</tbody>`).join('');
+  const criterio = `Se repone a los ${MESES} meses de la última entrega de cada elemento${conPronto ? '; se incluyen también los que vencen en los próximos ' + PRONTO + ' días' : ''}${conSinReg ? '; y quienes no tienen ninguna entrega registrada del elemento' : ''}.`;
+  return membrete() + `<h1 class="d-tit">Informe de reposición de ropa de trabajo y EPP</h1>` +
+    datosDoc([['Fecha de emisión', hoyTxt()], ['Alcance', esc(quienTxt())], ['Elementos', esc(sel.join(', '))], ['Criterio', criterio],
+      ['Resultado', `<b>${grupos.length}</b> ${grupos.length === 1 ? 'persona necesita' : 'personas necesitan'} reposición (${filas.length} ${filas.length === 1 ? 'elemento' : 'elementos'}).`]]) +
+    (filas.length ? `<div class="d-sec">Resumen por elemento</div><table class="d-tab"><thead><tr><th>Elemento</th><th class="c">Personas</th><th>Talles (cantidad de personas)</th></tr></thead><tbody>${resumen}</tbody></table>
+      <div class="d-sec">Detalle por persona</div><table class="d-tab"><thead><tr><th class="c">N°</th><th>Apellido y nombre</th><th>Elemento</th><th class="c">Talle</th><th>Última entrega</th><th>Correspondía el</th><th>Situación</th></tr></thead>${cuerpo}</table>`
+      : '<p>Con estos datos, nadie necesita reposición de los elementos elegidos.</p>') +
+    `<p class="d-nota">Datos tomados de las planillas de entrega firmadas por el personal y cargadas en el planificador. El talle es el de la última entrega.</p>` + firmas();
+}
+function docEstado(sel) {
+  const { ns, prox } = baseInforme(sel);
+  const grupos = porPersona(prox, ns, sel);
+  const cuenta = k => prox.filter(e => e.estado === k).length;
+  const hayDoble = prox.some(e => e.doble);
+  let n = 0;
+  const cuerpo = grupos.map(([k, es]) => `<tbody>${es.map((e, i) => `<tr>${i === 0 ? `<td class="c" rowspan="${es.length}">${++n}</td><td class="d-pers" rowspan="${es.length}">${esc(ns.get(k))}</td>` : ''}
+    <td>${esc(e.tipo)}${e.prenda && e.prenda !== e.tipo ? `<small>${esc(e.prenda)}</small>` : ''}</td><td class="c">${esc(e.talle || '–')}</td><td class="c">${fmt(e.cantidad)}${e.doble ? ' (*)' : ''}</td>
+    <td class="f">${esc(verFecha(e.fecha) || '–')}</td><td class="f">${esc(verFecha(e.vence) || '–')}</td><td class="${e.estado === 'vencido' ? 'venc' : ''}">${situacion(e)}</td></tr>`).join('')}</tbody>`).join('');
+  return membrete() + `<h1 class="d-tit">Estado de entregas de ropa de trabajo y EPP</h1>` +
+    datosDoc([['Fecha de emisión', hoyTxt()], ['Alcance', esc(quienTxt())], ['Elementos', esc(sel.join(', '))], ['Criterio', `Próxima entrega a los ${MESES} meses de la última entrega de cada elemento.`],
+      ['Resumen', `Personas: <b>${grupos.length}</b> · Vencidas: <b>${cuenta('vencido')}</b> · Vencen en ${PRONTO} días: <b>${cuenta('pronto')}</b> · Al día: <b>${cuenta('bien')}</b>${cuenta('sinf') ? ` · Sin fecha: <b>${cuenta('sinf')}</b>` : ''}`]]) +
+    (prox.length ? `<div class="d-sec">Detalle por persona</div><table class="d-tab"><thead><tr><th class="c">N°</th><th>Apellido y nombre</th><th>Elemento</th><th class="c">Talle</th><th class="c">Cant.</th><th>Última entrega</th><th>Próxima entrega</th><th>Situación</th></tr></thead>${cuerpo}</table>` : '<p>No hay entregas registradas de los elementos elegidos.</p>') +
+    `<p class="d-nota">${hayDoble ? '(*) Más de una unidad del mismo elemento entregada el mismo día. ' : ''}Datos tomados de las planillas de entrega firmadas por el personal y cargadas en el planificador.</p>` + firmas();
+}
 $('csvBtn').onclick = () => {
   const lista = filtrar(entregas()), ns = nombres(entregas());
   const q = c => `"${String(c ?? '').replace(/"/g, '""')}"`;

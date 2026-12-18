@@ -83,12 +83,10 @@ La página publicada es `index.html` (GitHub Pages).
 - Probado con ?demo y con los datos reales (solo mirar, sin cambiar nada): sin errores.
 
 
-## v30 (18/12/2026, sin publicar): informe formal con membrete
+## v30 (18/12/2026, publicada): informe formal con membrete
 - El botón 🖨️ Informe abre un cuadro: **Personal que necesita reposición** o **Estado de las entregas**, y qué cosas incluir (atajo "Camisa, pantalón y botines"). Para reposición: sumar o no a quienes les toca en 30 días y a quienes no tienen ninguna entrega registrada de eso.
 - Se imprime un documento aparte (`#doc`), con membrete de RPM (`logo-rpm.png`, sacado del logo de stocc.html), letra Arial, tabla de datos (fecha, alcance, elementos, criterio, resultado), resumen por elemento con talles (para pedir la ropa), detalle por persona numerado, nota de origen de los datos, firmas "Elaboró / Revisó" y pie con número de página.
 - "Protector endoaural" ahora cuenta como Protector auditivo.
+- Filtro **Elementos que quiero ver** (reemplaza a "Qué mostrar"): lista para tildar cada elemento, con atajos Todos / Camisa, pantalón y botines / Ropa con campera y lluvia / Solo EPP / Ninguno. Vale para la pantalla, el Excel y viene tildado igual en el cuadro del informe. Se recuerda en el navegador (localStorage ropaEpp.elem).
 - Probado con los datos reales (solo mirar): reposición de camisa, pantalón y botines = 10 personas, 16 elementos. Sin errores.
 
-## Esperando respuesta
-- Se estaba haciendo: la v30 (ropa-epp.html, index.html y logo-rpm.png nuevo), hecha y probada, sin commit.
-- Pregunta: ¿publico la versión 30?
