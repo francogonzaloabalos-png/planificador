@@ -126,3 +126,11 @@ La página publicada es `index.html` (GitHub Pages).
 
 - Pedido de Franco: que en los bordes de la hoja no salgan la fecha y hora ni otra vez "Ropa de trabajo y EPP" (los pone el navegador). Ahora `@page{margin:0}` (el navegador no pone nada) y el margen lo dan el relleno de `.doc` y una tabla `.d-pag` con filas vacías arriba y abajo que se repiten en cada hoja. Se sacó el pie propio "Página X de Y" (necesitaba margen de página). Probado en PDF con datos reales: 1 hoja (reposición) y 9 hojas (estado).
 
+## Pendiente: pasar el plano de AutoCAD al editor 3D (anotado el 22/12/2026)
+- Nada empezado. Primero Franco termina los detalles en el plano y avisa.
+- Plano a usar: `RPM-Depositos-Architecture-2027-Metros.dwg` (29/11, PC principal, `Escritorio/PRUEBAS/work/rpm-architecture/`; hay otra copia en `Documentos/Codex/2026-11-27/.../outputs/`). Preguntar en cuál de las dos hizo los cambios.
+- Tiene 26 paredes, 8 puertas, 11 ventanas, 4 aberturas y 988 sólidos (estantes, bobinas, escalera, entrepiso), en metros. Al lado está `modelo-medido.json` con las medidas usadas para armarlo.
+- Referencia en 2D: `deposito rpm CON REFERENCIAS 2.dwg` (01/12, en Descargas), unas 25.000 líneas sueltas.
+- Cómo leerlo: `accoreconsole.exe` de AutoCAD 2027 (sin ventana), siempre sobre una copia. Probado el 22/12: lee paredes, puertas y ventanas. No hace falta MCP.
+- Pasos: 1) leer medidas; 2) mostrar qué cambió contra el 3D actual; 3) Franco elige qué partes pasan; 4) armar un JSON para "Abrir diseño" de `editor3d.html` y probarlo antes de reemplazar nada.
+- El editor no tiene bobinas: habría que agregar ese elemento.
