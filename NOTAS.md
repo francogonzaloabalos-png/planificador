@@ -158,3 +158,9 @@ La página publicada es `index.html` (GitHub Pages).
 - No cuentan como entregas hasta que se revisan. Al guardar se borra de la lista y pasa a la próxima lista.
 - Franco avisó el 29/12 que ya conectó Drive (en Drive todavía no había fotos).
 - Probado con ?demo=1. Sin probar: Gemini real, la pausa por cupo y guardar en la sala real.
+
+## v39 (29/12/2026, publicada): Gemini saturado (error 503)
+- Franco subió fotos reales y todas dieron "Gemini respondió con error 503" (Gemini sobrecargado, no es la foto ni la clave). Ahora `pedirGemini` reintenta a los 4 y 12 segundos; si sigue, prueba con `gemini-3.5-flash-lite` y avisa "Revisá con más cuidado".
+- Si todo falla, la foto queda en espera y se prueba de nuevo sola cada 2 minutos (hasta 15 veces). Las que ya habían quedado con error 503 vuelven solas a la espera.
+- Probado con errores simulados (`?demo=1&satura=2`). Sin probar con Gemini real.
+- Botón **🔄 Leer todas de nuevo** en "Fotos por revisar" (pedido de Franco): vuelve a leer toda la lista; si hay fotos ya listas, pregunta antes.

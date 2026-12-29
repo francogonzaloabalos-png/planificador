@@ -334,6 +334,7 @@ const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DEMO = new URLSearchParams(location.search).has('demo');
 const DEMO_GIRO = DEMO && new URLSearchParams(location.search).has('girada');
+let demoSatura = DEMO ? Number(new URLSearchParams(location.search).get('satura')) || 0 : 0;
 const DAY = 86400000;
 const MESES = 6;          // a los 6 meses de la entrega toca entregar de nuevo
 const PRONTO = 30;        // "vence pronto": faltan 30 días o menos
@@ -836,20 +837,39 @@ const SCHEMA = { type: 'OBJECT', properties: {
     persona: { type: 'STRING' }, prenda: { type: 'STRING' }, talle: { type: 'STRING' }, cantidad: { type: 'STRING' }, fecha: { type: 'STRING' }, nota: { type: 'STRING' }
   }, required: ['persona', 'prenda', 'cantidad', 'fecha'] } }
 }, required: ['giro', 'renglones', 'filas'] };
-const MODELO = 'gemini-3.8-flash';
+const MODELO = 'gemini-3.8-flash', MODELO_SIMPLE = 'gemini-3.5-flash-lite';
+// Errores pasajeros de Gemini (503 = saturado): no son culpa de la foto, hay que esperar y probar de nuevo.
+const PASAJERO = /error 5\d\d|no respondió|saturado/i, esperar = ms => new Promise(r => setTimeout(r, ms));
+async function pedirGemini(key, base64) {
+  const pedir = modelId => requestGeminiTranscription({ key, base64, modelId, prompt: PROMPT, responseSchema: SCHEMA });
+  for (const pausa of [4000, 12000, 0]) {
+    try { return { json: await pedir(MODELO) }; }
+    catch (e) {
+      if (e instanceof GeminiQuotaError) throw e;
+      if (/404/.test(e.message || '')) return { json: await pedir('') };   // esa clave no tiene el modelo: el automático
+      if (!PASAJERO.test(e.message || '')) throw e;
+      if (!pausa || /no respondió/.test(e.message)) break;
+      await esperar(pausa);
+    }
+  }
+  // El que mejor lee sigue saturado: se prueba con el más simple y se avisa que hay que revisar más.
+  try { return { json: await pedir(MODELO_SIMPLE), simple: true }; }
+  catch (e) {
+    if (e instanceof GeminiQuotaError || !PASAJERO.test(e.message || '')) throw e;
+    throw new Error('Gemini está saturado en este momento (no es problema de la foto).');
+  }
+}
 async function leerPlanilla(base64, giro = 0) {
-  if (DEMO) { await new Promise(r => setTimeout(r, 400)); return demoLectura(giro); }
+  if (DEMO) { await new Promise(r => setTimeout(r, 400)); if (demoSatura-- > 0) throw new Error('Gemini está saturado en este momento (no es problema de la foto).'); return demoLectura(giro); }
   const claves = await clavesGemini();
   if (!claves.length) throw new Error('No hay claves de Gemini configuradas en Control de remitos.');
   for (const k of claves) {
     if (k.until > Date.now()) continue;
     try {
-      // Primero el modelo que mejor lee (Flash); si esa clave no lo tiene, el automático
-      let json;
-      try { json = await requestGeminiTranscription({ key: k.value, base64, modelId: MODELO, prompt: PROMPT, responseSchema: SCHEMA }); }
-      catch (e) { if (e instanceof GeminiQuotaError || !/404/.test(e.message || '')) throw e; json = await requestGeminiTranscription({ key: k.value, base64, modelId: '', prompt: PROMPT, responseSchema: SCHEMA }); }
+      const { json, simple } = await pedirGemini(k.value, base64);
       const datos = geminiTranscriptionData(json);
       if (!Array.isArray(datos?.filas)) throw new Error('Gemini no devolvió una lista de filas.');
+      if (simple) datos.simple = true;
       return datos;
     } catch (e) { if (!(e instanceof GeminiQuotaError)) throw e; }
   }
@@ -1045,8 +1065,10 @@ $('cgFile').addEventListener('change', async () => {
 const COLA = 'ropa_epp_cola', YO = crypto.randomUUID(), VIEJA = 5 * 60000;
 const cola = () => Object.entries(st.values).filter(([id, v]) => /^epp-/.test(id) && v?.tipo === COLA).sort((a, b) => (a[1].creado || 0) - (b[1].creado || 0) || (a[1].orden || 0) - (b[1].orden || 0));
 const leyendoOtro = v => v.estado === 'leyendo' && Date.now() - (v.desde || 0) < VIEJA;
-const paraLeer = () => cola().filter(([, v]) => v.estado === 'espera' || v.estado === 'leyendo' && !leyendoOtro(v));
-const lector = { activo: false, subiendo: '', pausa: '', fallas: 0, reloj: 0 };
+// Lo que falló por un error pasajero sigue en espera.
+const estadoCola = v => v.estado === 'error' && PASAJERO.test(v.error || '') ? 'espera' : v.estado;
+const paraLeer = () => cola().filter(([, v]) => estadoCola(v) === 'espera' || v.estado === 'leyendo' && !leyendoOtro(v));
+const lector = { activo: false, subiendo: '', pausa: '', fallas: 0, reloj: 0, solo: false };
 function pintarTabCola() {
   const n = cola().length;
   $('cCola').textContent = n || ''; $('tabCola').hidden = !n && st.tab !== 'cola';
@@ -1085,18 +1107,19 @@ async function leerCola() {
         if (st.values[id]?.tipo !== COLA || st.values[id].por !== YO) continue;
         await escribir({ [`${R}/estado`]: 'lista', [`${R}/datos`]: JSON.stringify(l.datos), [`${R}/giro`]: l.giro, [`${R}/girada`]: l.girada });
       } catch (e) {
-        const msg = e.message || 'No se pudo leer.', cupo = /pausa o agotadas|No hay claves/.test(msg);
+        const msg = e.message || 'No se pudo leer.', satura = PASAJERO.test(msg), cupo = satura || /pausa o agotadas|No hay claves/.test(msg);
         if (st.values[id]?.tipo === COLA) await escribir({ [`${R}/estado`]: cupo ? 'espera' : 'error', [`${R}/error`]: msg.slice(0, 300) });
         if (cupo) {
-          // Puede ser el límite por minuto: se prueba de nuevo solo, hasta 3 veces.
+          // Límite por minuto o Gemini saturado: se prueba de nuevo solo cada 2 minutos.
           lector.pausa = msg;
-          if (++lector.fallas < 3 && /pausa/.test(msg)) lector.reloj = setTimeout(() => { lector.pausa = ''; leerCola(); }, 120000);
+          lector.solo = ++lector.fallas < (satura ? 15 : 3) && !/No hay claves/.test(msg);
+          if (lector.solo) lector.reloj = setTimeout(() => { lector.pausa = ''; leerCola(); }, 120000);
           break;
         }
       } finally { if (cg.colaId !== id) st.fotos.delete(id); }
       scheduleRender();
     }
-  } catch (e) { lector.pausa = e.message || 'Se cortó la conexión.'; }
+  } catch (e) { lector.pausa = e.message || 'Se cortó la conexión.'; lector.solo = false; }
   finally { lector.activo = false; scheduleRender(); }
 }
 function resumenCola(v) {
@@ -1106,17 +1129,17 @@ function resumenCola(v) {
   } catch { return { gente: '', n: 0 }; }
 }
 function renderCola() {
-  const l = cola(), listas = l.filter(([, v]) => v.estado === 'lista').length, faltan = l.filter(([, v]) => v.estado === 'espera' || v.estado === 'leyendo').length;
+  const l = cola(), listas = l.filter(([, v]) => v.estado === 'lista').length, faltan = l.filter(([, v]) => estadoCola(v) === 'espera' || v.estado === 'leyendo').length;
   const aviso = lector.subiendo || (faltan && lector.pausa ? '' : faltan ? `Leyendo las fotos: ${faltan === 1 ? 'falta 1' : 'faltan ' + faltan}. Dejá esta página abierta; mientras tanto podés revisar las que ya están listas.` : '');
-  const tag = v => v.estado === 'lista' ? '<span class="tag bien">Lista para revisar</span>' : v.estado === 'error' ? '<span class="tag vencido">No se pudo leer</span>' : v.estado === 'leyendo' && leyendoOtro(v) ? '<span class="tag pronto">Leyendo…</span>' : '<span class="tag sinf">Esperando</span>';
+  const tag = v => v.estado === 'lista' ? '<span class="tag bien">Lista para revisar</span>' : estadoCola(v) === 'error' ? '<span class="tag vencido">No se pudo leer</span>' : v.estado === 'leyendo' && leyendoOtro(v) ? '<span class="tag pronto">Leyendo…</span>' : '<span class="tag sinf">Esperando</span>';
   $('main').innerHTML = `<p class="note">Estas fotos todavía <b>no cuentan como entregas</b>: abrí cada una, comparala con la foto y guardala. La lista queda en la nube, así que podés seguir otro día o desde otro equipo.</p>
-    ${aviso ? `<div class="aviso">${esc(aviso)}</div>` : ''}${faltan && lector.pausa && !lector.subiendo ? `<div class="aviso mal">Lectura en pausa: ${esc(lector.pausa)} Las fotos no se pierden. <button class="btn sm" data-cola-seguir>Seguir leyendo</button></div>` : ''}
-    ${listas ? `<p><button class="btn pri" data-cola-primera>Revisar ${listas === 1 ? 'la que está lista' : `las ${listas} que están listas`}</button></p>` : ''}
+    ${aviso ? `<div class="aviso">${esc(aviso)}</div>` : ''}${faltan && lector.pausa && !lector.subiendo ? `<div class="aviso mal">Lectura en pausa: ${esc(lector.pausa)} Las fotos no se pierden. ${lector.solo ? 'Pruebo de nuevo solo en 2 minutos: dejá la página abierta.' : ''} <button class="btn sm" data-cola-seguir>${lector.solo ? 'Probar ahora' : 'Seguir leyendo'}</button></div>` : ''}
+    ${l.length ? `<p>${listas ? `<button class="btn pri" data-cola-primera>Revisar ${listas === 1 ? 'la que está lista' : `las ${listas} que están listas`}</button> ` : ''}<button class="btn" data-cola-todas${lector.subiendo ? ' disabled' : ''} title="Gemini vuelve a leer todas las fotos de esta lista">🔄 Leer todas de nuevo</button></p>` : ''}
     ${l.length ? `<div class="box"><div class="tbl-wrap"><table><thead><tr><th>Foto</th><th>Qué leyó</th><th>Estado</th><th></th></tr></thead><tbody>${l.map(([id, v]) => {
       const q = v.estado === 'lista' ? resumenCola(v) : null;
       return `<tr data-cola="${esc(id)}"><td>${esc(v.nombre_archivo || 'Foto')}<div class="orig">Subida el ${new Date(v.creado).toLocaleDateString('es-AR')}</div></td>
-        <td>${q ? `${esc(q.gente || 'Sin nombre')}<div class="orig">${q.n} ${q.n === 1 ? 'renglón' : 'renglones'}</div>` : v.estado === 'error' ? `<span class="orig">${esc(v.error)}</span>` : '–'}</td><td>${tag(v)}</td>
-        <td style="white-space:nowrap">${v.estado === 'lista' ? '<button class="btn sm pri" data-cola-ver>Revisar</button>' : v.estado === 'error' ? '<button class="btn sm" data-cola-ver>Cargar a mano</button> <button class="btn sm" data-cola-otra>Leer de nuevo</button>' : ''} <button class="btn sm" data-foto="${esc(id)}">Foto</button> <button class="btn sm" data-cola-quitar title="Quitar de la lista">🗑️</button></td></tr>`;
+        <td>${q ? `${esc(q.gente || 'Sin nombre')}<div class="orig">${q.n} ${q.n === 1 ? 'renglón' : 'renglones'}</div>` : estadoCola(v) === 'error' ? `<span class="orig">${esc(v.error)}</span>` : '–'}</td><td>${tag(v)}</td>
+        <td style="white-space:nowrap">${v.estado === 'lista' ? '<button class="btn sm pri" data-cola-ver>Revisar</button>' : estadoCola(v) === 'error' ? '<button class="btn sm" data-cola-ver>Cargar a mano</button> <button class="btn sm" data-cola-otra>Leer de nuevo</button>' : lector.pausa ? '<button class="btn sm" data-cola-ver>Cargar a mano</button>' : ''} <button class="btn sm" data-foto="${esc(id)}">Foto</button> <button class="btn sm" data-cola-quitar title="Quitar de la lista">🗑️</button></td></tr>`;
     }).join('')}</tbody></table></div></div>` : lector.subiendo ? '' : '<div class="empty"><b>No quedan fotos por revisar.</b><br>Con <b>📷 Subir planilla</b> podés elegir varias juntas.</div>'}`;
 }
 async function revisarCola(id) {
@@ -1134,7 +1157,15 @@ const primeraLista = () => cola().find(([, v]) => v.estado === 'lista')?.[0];
 $('main').addEventListener('click', async e => {
   const t = e.target, id = t.closest('tr[data-cola]')?.dataset.cola;
   try {
-    if (t.closest('[data-cola-seguir]')) { lector.pausa = ''; lector.fallas = 0; leerCola(); render(); }
+    if (t.closest('[data-cola-seguir]')) { clearTimeout(lector.reloj); lector.pausa = ''; lector.fallas = 0; leerCola(); render(); }
+    else if (t.closest('[data-cola-todas]')) {
+      const l = cola(), listas = l.filter(([, v]) => v.estado === 'lista').length;
+      if (listas && !confirm(`Gemini va a leer de nuevo las ${l.length} fotos de la lista, también las ${listas} que ya estaban listas. ¿Sigo?`)) return;
+      const upd = {};
+      for (const [id2, v] of l) if (!leyendoOtro(v)) for (const [c, x] of [['estado', 'espera'], ['datos', null], ['error', null]]) upd[`remitos/${id2}/${c}`] = x;
+      if (Object.keys(upd).length) await escribir(upd);
+      clearTimeout(lector.reloj); lector.pausa = ''; lector.fallas = 0; leerCola(); render();
+    }
     else if (t.closest('[data-cola-primera]')) { const p = primeraLista(); if (p) await revisarCola(p); }
     else if (t.closest('[data-cola-ver]')) await revisarCola(id);
     else if (t.closest('[data-cola-otra]')) { await escribir({ [`remitos/${id}/estado`]: 'espera' }); leerCola(); }
@@ -1168,7 +1199,7 @@ async function leerCarga(auto) {
     llenarCarga(datos, girada);
   } catch (e) {
     if (turno !== cg.turno) return;
-    $('cgEstado').innerHTML = `<div class="aviso mal">${esc(e.message || 'No se pudo leer la planilla.')} Podés cargarla a mano mirando la foto, o tocar ↻ Girar foto si está de costado.</div>`;
+    $('cgEstado').innerHTML = `<div class="aviso mal">${esc(e.message || 'No se pudo leer la planilla.')} Podés cargarla a mano mirando la foto, o tocar ↻ Girar foto si está de costado.${PASAJERO.test(e.message || '') ? ' También podés cancelar y subirla de nuevo en unos minutos.' : ''}</div>`;
     if (!$('cgFilas').children.length) $('cgFilas').innerHTML = filaHtml({ cantidad: '1' });
   }
   if (turno === cg.turno) $('cgGuardar').disabled = false;
@@ -1196,7 +1227,7 @@ function llenarCarga(datos, girada) {
   pintarMatch();
   const sinFecha = filas.some(f => !f.fecha) && !general;
   const esperados = num(datos.renglones), dudas = filas.filter(f => f.dudosa).length, repes = filas.filter(f => f.repetida).length;
-  $('cgEstado').innerHTML = `<div class="aviso">${girada ? 'La foto estaba girada y la enderecé. ' : ''}Leí ${filas.length} ${filas.length === 1 ? 'entrega' : 'entregas'}. Comparalas con la foto y corregí lo que esté mal antes de guardar.`
+  $('cgEstado').innerHTML = `<div class="aviso">${datos.simple ? '<b>Revisá con más cuidado:</b> Gemini estaba saturado y la leyó con su versión más simple. ' : ''}${girada ? 'La foto estaba girada y la enderecé. ' : ''}Leí ${filas.length} ${filas.length === 1 ? 'entrega' : 'entregas'}. Comparalas con la foto y corregí lo que esté mal antes de guardar.`
     + (esperados > filas.length ? ` <b>Ojo: la hoja parece tener ${esperados} renglones y leí ${filas.length}.</b> Fijate cuál falta y agregalo con ➕ Agregar fila.` : '')
     + (dudas ? ` <b>${dudas} ${dudas === 1 ? 'renglón está marcado' : 'renglones están marcados'} en amarillo</b> porque costó ${dudas === 1 ? 'leerlo' : 'leerlos'}.` : '')
     + (repes && !cg.match ? ` <b>${repes === 1 ? '1 renglón parece ya cargado' : repes + ' renglones parecen ya cargados'}</b> de antes (en amarillo): si ${repes === 1 ? 'es la misma entrega, sacalo' : 'son las mismas entregas, sacalos'} para no repetir.`
