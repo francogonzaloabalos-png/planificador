@@ -134,3 +134,11 @@ La página publicada es `index.html` (GitHub Pages).
 - Cómo leerlo: `accoreconsole.exe` de AutoCAD 2027 (sin ventana), siempre sobre una copia. Probado el 22/12: lee paredes, puertas y ventanas. No hace falta MCP.
 - Pasos: 1) leer medidas; 2) mostrar qué cambió contra el 3D actual; 3) Franco elige qué partes pasan; 4) armar un JSON para "Abrir diseño" de `editor3d.html` y probarlo antes de reemplazar nada.
 - El editor no tiene bobinas: habría que agregar ese elemento.
+
+## v36 (29/12/2026, publicada): Ropa y EPP con fechas y varias fotos
+- Pedido de Franco: sacar foto a las planillas, ver ordenado todo lo que entrega y filtrar por fechas y por persona. La planilla es la misma constancia de entrega de ropa y EPP que ya se leía, así que no se hizo una sección nueva.
+- Filtros **Desde / Hasta**: al elegir una fecha se abre "Todas las entregas". No tocan "Próximas entregas" (ahí vale siempre la última entrega real). También valen para la lista del Excel.
+- Informe nuevo **Entregas por fecha** (`docFechas`).
+- **📷 Subir planilla** acepta varias fotos: se revisan y guardan de a una ("foto 1 de 3").
+- Como la misma hoja se sigue completando, al leerla de nuevo avisa los renglones que parecen ya cargados (misma persona, tipo y fecha) y hay un botón para sacarlos. Ojo: dos guantes distintos del mismo día también se marcan.
+- Probado con ?demo=1. Sin probar: una planilla real con Gemini y los datos reales.

@@ -221,6 +221,8 @@ tr.nueva td{background:#F3F8F6}
 
   <div class="filters">
     <label>Persona<select id="fPersona"><option value="">Todas las personas</option></select></label>
+    <label>Desde<input type="date" id="fDesde"></label>
+    <label>Hasta<input type="date" id="fHasta"></label>
     <label>Elementos que quiero ver<details class="elem" id="fElem"><summary id="fElemTxt">Todos</summary>
       <div class="elem-pop">
         <div class="inf-atajos"><button type="button" class="btn sm" data-atajo="todo">Todos</button><button type="button" class="btn sm" data-atajo="ropa">Camisa, pantalón y botines</button><button type="button" class="btn sm" data-atajo="ropa+">Ropa con campera y lluvia</button><button type="button" class="btn sm" data-atajo="epp">Solo EPP</button><button type="button" class="btn sm" data-atajo="nada">Ninguno</button></div>
@@ -243,7 +245,7 @@ tr.nueva td{background:#F3F8F6}
   <div id="main"></div>
 </div>
 
-<input type="file" id="cgFile" accept="image/*" hidden>
+<input type="file" id="cgFile" accept="image/*" multiple hidden>
 <dialog id="cgDlg">
   <div class="dlg-h"><b id="cgTit">Cargar entregas</b><button class="btn sm" id="cgCerrar">Cancelar</button></div>
   <div class="cg" id="cgCaja">
@@ -266,6 +268,7 @@ tr.nueva td{background:#F3F8F6}
     <fieldset><legend>Qué informe</legend>
       <label class="op"><input type="radio" name="infTipo" value="repo" checked><span><b>Personal que necesita reposición</b><small>Quiénes no tienen al día lo que elijas abajo (por ejemplo botines, camisa y pantalón), con el talle, la última entrega y desde cuándo le corresponde. Al principio, el total por cosa y por talle.</small></span></label>
       <label class="op"><input type="radio" name="infTipo" value="estado"><span><b>Estado de las entregas</b><small>Todo lo que tiene cada persona: última entrega, cantidad y próxima entrega.</small></span></label>
+      <label class="op"><input type="radio" name="infTipo" value="fechas"><span><b>Entregas por fecha</b><small>Todo lo entregado, renglón por renglón, entre las fechas Desde y Hasta de los filtros.</small></span></label>
     </fieldset>
     <fieldset><legend>Qué cosas</legend>
       <div class="inf-atajos"><button type="button" class="btn sm" data-set="ropa">Camisa, pantalón y botines</button><button type="button" class="btn sm" data-set="todo">Todo</button><button type="button" class="btn sm" data-set="nada">Ninguna</button></div>
@@ -536,6 +539,16 @@ function filtrar(lista) {
   const p = $('fPersona').value, q = normalize($('fBuscar').value);
   return lista.filter(e => verBaja(e, p) && (!p || e.pkey === p) && pasaQue(e.tipo) && (!q || normalize(`${e.prenda} ${e.tipo} ${e.persona} ${e.talle}`).includes(q)));
 }
+// Desde / Hasta: solo para la lista de entregas. "Próximas entregas" necesita siempre la última entrega real.
+const rango = () => [leerFecha($('fDesde').value), leerFecha($('fHasta').value)];
+function porFechas(lista) {
+  const [d, h] = rango();
+  return !d && !h ? lista : lista.filter(e => e.fecha && (!d || e.fecha >= d) && (!h || e.fecha <= h));
+}
+function rangoTxt() {
+  const [d, h] = rango();
+  return d && h ? `del ${verFecha(d)} al ${verFecha(h)}` : d ? `desde el ${verFecha(d)}` : h ? `hasta el ${verFecha(h)}` : '';
+}
 // Más de uno el mismo día: la empresa decide cómo lo toma, por eso se marca aparte.
 const unidad = (tipo, n) => (ROPA_MAS.includes(tipo) && tipo !== 'Botines' ? (n === 1 ? 'juego' : 'juegos') : tipo === 'Botines' || tipo === 'Guantes' ? (n === 1 ? 'par' : 'pares') : (n === 1 ? 'unidad' : 'unidades'));
 // Cuenta la misma prenda (sin la marca ni la aclaración) el mismo día: un guante de vaqueta y uno licrado no son 2 juegos.
@@ -574,7 +587,8 @@ function render() {
   pintarPersonas(todas);
   const lista = filtrar(todas), prox = proximas(lista);
   const cuenta = k => prox.filter(e => e.estado === k).length;
-  $('cEnt').textContent = lista.length;
+  const enFechas = porFechas(lista);
+  $('cEnt').textContent = enFechas.length;
   $('cards').innerHTML = [['', 'Personas', new Set(prox.map(e => e.pkey)).size, ''], ['vencido', 'Ya les toca', cuenta('vencido'), 'mal'],
     ['pronto', `Les toca en ${PRONTO} días`, cuenta('pronto'), 'warn'], ['bien', 'Al día', cuenta('bien'), 'bien']]
     .map(([k, t, v, c]) => k ? `<button class="card ${c}${st.estado === k ? ' act' : ''}" data-estado="${k}" title="Tocá para ver solo estos"><div class="k">${t}</div><div class="v">${v}</div></button>`
@@ -590,7 +604,7 @@ function render() {
     $('main').innerHTML = `<div class="empty"><b>Todavía no hay entregas cargadas.</b><br>Sacale una foto a la planilla de entrega y tocá <b>📷 Subir planilla</b>, o cargala con <b>➕ Cargar a mano</b>.</div>`;
     return;
   }
-  if (st.tab === 'informe') renderInforme(prox); else if (st.tab === 'corregir') renderCorregir(); else renderEntregas(lista);
+  if (st.tab === 'informe') renderInforme(prox); else if (st.tab === 'corregir') renderCorregir(); else renderEntregas(enFechas);
 }
 function pintarPersonas(todas) {
   pintarElem(todas);
@@ -625,7 +639,7 @@ function renderInforme(prox) {
     cuerpo = `<table>${cab(true)}<tbody>${filas.map(e => fila(e, true)).join('')}</tbody></table>`;
   }
   const notaDoble = dobles ? ` En naranja: ${dobles === 1 ? 'un caso' : dobles + ' casos'} en que el mismo día se le entregó más de uno (por ejemplo 2 juegos de ropa).` : '';
-  $('main').innerHTML = vistaBtns(dobles) + `<p class="note">Por cada persona y cada cosa vale la última entrega: cuándo y cuánto se le dio, y cuándo le toca de nuevo (a los ${MESES} meses).${notaDoble}<span class="noprint">${st.estado ? ` Mostrando solo “${ETQ[st.estado]}”: tocá el cuadro de nuevo para ver todo.` : ''}</span></p>
+  $('main').innerHTML = vistaBtns(dobles) + `<p class="note">Por cada persona y cada cosa vale la última entrega: cuándo y cuánto se le dio, y cuándo le toca de nuevo (a los ${MESES} meses).${notaDoble}${rangoTxt() ? ' <b>Las fechas Desde y Hasta solo filtran “Todas las entregas”.</b>' : ''}<span class="noprint">${st.estado ? ` Mostrando solo “${ETQ[st.estado]}”: tocá el cuadro de nuevo para ver todo.` : ''}</span></p>
     <div class="box"><div class="tbl-wrap">${cuerpo}</div></div>`;
 }
 // Una fila por persona y una columna por cada cosa (camisa, pantalón, botines…): se entregó / le toca.
@@ -715,12 +729,12 @@ $('main').addEventListener('click', async e => {
 });
 
 function renderEntregas(lista) {
-  if (!lista.length) { $('main').innerHTML = `<div class="empty">No hay entregas con estos filtros.</div>`; return; }
+  if (!lista.length) { $('main').innerHTML = `<div class="empty">No hay entregas${rangoTxt() ? ' ' + rangoTxt() : ''} con estos filtros.</div>`; return; }
   const filas = [...lista].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.creado - a.creado || a.persona.localeCompare(b.persona, 'es'));
   // Lo que el mismo día se le dio más de una vez a la misma persona (ej. 2 juegos de ropa) se marca en naranja.
   const mismoDia = cuentaMismoDia(lista), total = e => mismoDia.get(claveDia(e)) || 0;
   const marca = e => total(e) > 1 ? `<div><span class="tag doble" title="Ese día se le entregó más de uno">${fmt(total(e))} ${unidad(e.tipo, total(e))} ese día</span></div>` : '';
-  $('main').innerHTML = `<p class="note">Todo lo entregado, de lo más nuevo a lo más viejo. En naranja, lo que el mismo día se le dio más de una vez (ej. 2 juegos). Lo cargado con planilla o a mano se corrige acá mismo (o en ✏️ Corregir una planilla, con la foto al lado); lo de los remitos se corrige en Materiales por obra.</p>
+  $('main').innerHTML = `<p class="note">${rangoTxt() ? `<b>Entregas ${rangoTxt()}: ${lista.length}.</b> ` : ''}Todo lo entregado, de lo más nuevo a lo más viejo. En naranja, lo que el mismo día se le dio más de una vez (ej. 2 juegos). Lo cargado con planilla o a mano se corrige acá mismo (o en ✏️ Corregir una planilla, con la foto al lado); lo de los remitos se corrige en Materiales por obra.</p>
     <div class="box"><div class="tbl-wrap"><table class="ent"><thead><tr><th>Fecha</th><th>Persona</th><th>Qué se entregó</th><th>Talle</th><th class="n">Cant.</th><th>De dónde</th><th></th></tr></thead><tbody>
     ${filas.map(e => e.editable ? `<tr data-r="${esc(e.rid)}" data-f="${esc(e.fk)}"${total(e) > 1 ? ' class="doble"' : ''}>
         <td><input type="date" data-campo="fecha" value="${esc(e.fecha)}"></td><td><input data-campo="persona" list="dlPersonas" value="${esc(e.persona)}"></td>
@@ -815,8 +829,8 @@ async function leerPlanilla(base64, giro = 0) {
 }
 
 /* ---------- cargar (foto de planilla o a mano) ---------- */
-const cg = { turno: 0, jpeg: '', nombre: '', file: null, giro: 0 };
-const filaHtml = (f = {}) => `<div class="fila${f.duda ? ' duda' : ''}">${f.duda ? `<div class="duda-txt">⚠️ ${esc(f.duda)}</div>` : ''}
+const cg = { turno: 0, jpeg: '', nombre: '', file: null, giro: 0, cola: [], total: 0, guardado: false };
+const filaHtml = (f = {}) => `<div class="fila${f.duda ? ' duda' : ''}"${f.repetida ? ' data-rep' : ''}>${f.duda ? `<div class="duda-txt">⚠️ ${esc(f.duda)}</div>` : ''}
   <span data-lbl="Persona"><input data-c="persona" list="dlPersonas" value="${esc(f.persona)}" placeholder="Apellido y nombre"></span>
   <span data-lbl="Qué se entregó"><input data-c="prenda" list="dlPrendas" value="${esc(f.prenda)}" placeholder="ej. Botines"></span>
   <span data-lbl="Talle"><input data-c="talle" value="${esc(f.talle)}"></span>
@@ -838,17 +852,24 @@ function abrirCarga({ foto = '', titulo = 'Cargar a mano' } = {}) {
 function pintarFotoCarga(foto) {
   $('cgFoto').innerHTML = foto ? `<div class="cg-fotobar"><button type="button" class="btn sm" id="cgGirar" title="Girar la foto y leerla de nuevo">↻ Girar foto</button></div><img src="data:image/jpeg;base64,${foto}" alt="Foto de la planilla" title="Tocá para agrandar">` : '';
 }
-$('manoBtn').onclick = () => { cg.jpeg = ''; cg.file = null; abrirCarga(); };
+$('manoBtn').onclick = () => { cg.jpeg = ''; cg.file = null; cg.cola = []; abrirCarga(); };
 $('subirBtn').onclick = () => { $('cgFile').value = ''; $('cgFile').click(); };
 $('cgFile').addEventListener('change', async () => {
-  const file = $('cgFile').files[0]; if (!file) return;
+  const files = [...$('cgFile').files]; if (!files.length) return;
   if (!DEMO && !st.room) { alert('Falta conectar la sincronización del planificador.'); return; }
-  let chica;
-  try { chica = await fotoJpeg(file, 1250, .72); } catch (e) { alert(e.message); return; }
-  cg.jpeg = chica; cg.nombre = file.name; cg.file = file; cg.giro = 0;
-  abrirCarga({ foto: chica, titulo: 'Planilla de entrega' });
-  leerCarga(true);
+  cg.cola = files; cg.total = files.length;
+  siguienteFoto();
 });
+// Con varias fotos elegidas se revisa y guarda una por una.
+async function siguienteFoto() {
+  const file = cg.cola.shift(); if (!file) return;
+  const cual = cg.total > 1 ? ` (foto ${cg.total - cg.cola.length} de ${cg.total})` : '';
+  let chica;
+  try { chica = await fotoJpeg(file, 1250, .72); } catch (e) { alert(file.name + ': ' + e.message); return siguienteFoto(); }
+  cg.jpeg = chica; cg.nombre = file.name; cg.file = file; cg.giro = 0;
+  abrirCarga({ foto: chica, titulo: 'Planilla de entrega' + cual });
+  leerCarga(true);
+}
 // Lee la foto (con el giro elegido). Si Gemini dice que está chueca, la endereza una vez y la lee de nuevo.
 async function leerCarga(auto) {
   const turno = cg.turno;
@@ -884,18 +905,25 @@ function llenarCarga(datos, girada) {
   // Si el nombre ya está cargado escrito de otra forma (junto, separado, al revés), se usa el que ya existe
   const todas = entregas(), ns = nombres(todas), clave = unirPersonas([...todas.map(e => e.persona), ...datos.filas.map(f => text(f.persona))]);
   const conocido = new Map(); for (const e of todas) conocido.set(clave(e.persona), ns.get(e.pkey) || e.persona);
+  // La misma hoja se sigue completando: lo que ya se cargó de una foto anterior se avisa para no repetirlo.
+  const huella = (persona, prenda, fecha) => fecha ? clave(persona) + '|' + tipoDe(prenda).key + '|' + fecha : '';
+  const cargadas = new Set(todas.filter(e => e.editable).map(e => huella(e.persona, e.prenda, e.fecha)).filter(Boolean));
   const filas = datos.filas.filter(f => text(f.persona) || text(f.prenda)).map(f => {
     const leida = text(f.persona), persona = conocido.get(clave(leida)) || leida, nota = text(f.nota);
     const dudosa = /dudos|ilegible/i.test(`${nota} ${f.prenda} ${f.persona} ${f.cantidad}`);
-    return { persona, prenda: [text(f.prenda), nota.replace(/\bdudos[oa]\b/i, '').replace(/^[\s·,.-]+|[\s·,.-]+$/g, '')].filter(Boolean).join(' · '),
-      talle: text(f.talle), cantidad: num(f.cantidad) ?? 1, fecha: leerFecha(f.fecha), duda: dudosa ? 'Costó leer este renglón: revisalo con la foto.' : '' };
+    const repetida = cargadas.has(huella(persona, text(f.prenda), leerFecha(f.fecha) || general));
+    return { persona, repetida, prenda: [text(f.prenda), nota.replace(/\bdudos[oa]\b/i, '').replace(/^[\s·,.-]+|[\s·,.-]+$/g, '')].filter(Boolean).join(' · '),
+      talle: text(f.talle), cantidad: num(f.cantidad) ?? 1, fecha: leerFecha(f.fecha), dudosa,
+      duda: [repetida ? 'Parece que ya está cargado: si es la misma entrega, sacalo con ✕.' : '', dudosa ? 'Costó leer este renglón: revisalo con la foto.' : ''].filter(Boolean).join(' ') };
   });
   $('cgFilas').innerHTML = filas.map(filaHtml).join('') || filaHtml({ cantidad: '1' });
   const sinFecha = filas.some(f => !f.fecha) && !general;
-  const esperados = num(datos.renglones), dudas = filas.filter(f => f.duda).length;
+  const esperados = num(datos.renglones), dudas = filas.filter(f => f.dudosa).length, repes = filas.filter(f => f.repetida).length;
   $('cgEstado').innerHTML = `<div class="aviso">${girada ? 'La foto estaba girada y la enderecé. ' : ''}Leí ${filas.length} ${filas.length === 1 ? 'entrega' : 'entregas'}. Comparalas con la foto y corregí lo que esté mal antes de guardar.`
     + (esperados > filas.length ? ` <b>Ojo: la hoja parece tener ${esperados} renglones y leí ${filas.length}.</b> Fijate cuál falta y agregalo con ➕ Agregar fila.` : '')
     + (dudas ? ` <b>${dudas} ${dudas === 1 ? 'renglón está marcado' : 'renglones están marcados'} en amarillo</b> porque costó ${dudas === 1 ? 'leerlo' : 'leerlos'}.` : '')
+    + (repes ? ` <b>${repes === 1 ? '1 renglón parece ya cargado' : repes + ' renglones parecen ya cargados'}</b> de antes (en amarillo): si ${repes === 1 ? 'es la misma entrega, sacalo' : 'son las mismas entregas, sacalos'} para no repetir.`
+      + ` <button type="button" class="btn sm" id="cgSacarRep">Sacar ${repes === 1 ? 'el repetido' : 'los ' + repes + ' repetidos'}</button>` : '')
     + (sinFecha ? ' <b>Falta la fecha en algunas filas:</b> ponela arriba o en cada fila.' : '') + '</div>';
 }
 $('cgFoto').addEventListener('click', async e => {
@@ -907,8 +935,18 @@ $('cgFoto').addEventListener('click', async e => {
   $('cgFilas').innerHTML = '';
   leerCarga(false);
 });
+$('cgEstado').addEventListener('click', e => {
+  if (e.target.id !== 'cgSacarRep') return;
+  $('cgFilas').querySelectorAll('.fila[data-rep]').forEach(f => f.remove());
+  $('cgEstado').innerHTML = `<div class="aviso">${$('cgFilas').children.length ? 'Saqué los repetidos. Revisá los renglones que quedan y guardá.' : 'Todo lo de esta planilla ya estaba cargado: no hay nada nuevo para guardar. Tocá Cancelar.'}</div>`;
+});
 $('cgCerrar').onclick = () => $('cgDlg').close();
-$('cgDlg').addEventListener('close', () => { cg.turno++; cg.jpeg = ''; });
+$('cgDlg').addEventListener('close', () => {
+  const guardado = cg.guardado; cg.turno++; cg.jpeg = ''; cg.guardado = false;
+  const n = cg.cola.length; if (!n) return;
+  if (guardado || confirm(`Esta planilla no se guardó. ${n === 1 ? 'Queda 1 foto' : `Quedan ${n} fotos`}. ¿Seguimos con la próxima?`)) siguienteFoto();
+  else cg.cola = [];
+});
 $('cgFoto').onclick = e => { if (e.target.tagName === 'IMG') e.target.classList.toggle('zoom'); };
 $('cgMas').onclick = () => {
   const ult = [...$('cgFilas').querySelectorAll('.fila')].pop();
@@ -936,7 +974,7 @@ $('cgForm').addEventListener('submit', async e => {
   const upd = { [`remitos/${id}`]: { tipo: 'ropa_epp', creado: Date.now(), foto: !!cg.jpeg, ...(cg.jpeg && { nombre_archivo: cg.nombre.slice(0, 120) }), filas } };
   if (cg.jpeg) upd[`imagenes/${id}`] = cg.jpeg;
   $('cgGuardar').disabled = true; $('cgGuardar').textContent = 'Guardando…';
-  try { await escribir(upd); $('cgDlg').close(); st.tab = 'entregas'; render(); }
+  try { await escribir(upd); cg.guardado = true; $('cgDlg').close(); st.tab = 'entregas'; render(); }
   catch (err) { $('cgEstado').innerHTML = `<div class="aviso mal">${esc(err.message || 'No se pudo guardar.')}</div>`; }
   finally { $('cgGuardar').disabled = false; $('cgGuardar').textContent = 'Guardar'; }
 });
@@ -968,9 +1006,10 @@ $('main').addEventListener('click', async e => {
 $('cards').onclick = e => { const b = e.target.closest('[data-estado]'); if (!b) return; st.estado = st.estado === b.dataset.estado ? '' : b.dataset.estado; st.tab = 'informe'; render(); };
 $('tabs').onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) { st.tab = b.dataset.tab; render(); } };
 for (const id of ['fPersona', 'fRemitos']) $(id).addEventListener('change', render);
+for (const id of ['fDesde', 'fHasta']) $(id).addEventListener('change', () => { if (rangoTxt()) st.tab = 'entregas'; render(); });
 $('fBuscar').addEventListener('input', render);
 $('fBajas').addEventListener('change', render);
-$('fLimpiar').onclick = () => { $('fPersona').value = ''; $('fBuscar').value = ''; $('fBajas').checked = false; st.sel = null; guardarSel(); $('fRemitos').checked = false; st.estado = ''; st.doble = false; render(); };
+$('fLimpiar').onclick = () => { $('fPersona').value = ''; $('fDesde').value = ''; $('fHasta').value = ''; $('fBuscar').value = ''; $('fBajas').checked = false; st.sel = null; guardarSel(); $('fRemitos').checked = false; st.estado = ''; st.doble = false; render(); };
 try { const g = JSON.parse(localStorage.getItem('ropaEpp.elem') || 'null'); if (Array.isArray(g)) st.sel = new Set(g); } catch {}
 $('fElemLista').addEventListener('change', () => elegirElem([...$('fElemLista').querySelectorAll('input:checked')].map(i => i.value)));
 $('fElem').addEventListener('click', e => {
@@ -993,12 +1032,13 @@ $('printBtn').onclick = () => {
   const pre = st.sel ? [...st.sel] : st.infSel || ROPA;
   $('infTipos').innerHTML = tipos.map(t => `<label><input type="checkbox" value="${esc(t)}"> ${esc(t)}</label>`).join('');
   marcarTipos(pre);
-  $('infAlcance').innerHTML = `Personas: <b>${esc(quienTxt())}</b>${$('fPersona').value ? '' : ' (para una sola persona, elegila antes en el filtro Persona)'}.${$('fRemitos').checked ? ' Incluye el EPP de los remitos.' : ''}`;
+  $('infAlcance').innerHTML = `Personas: <b>${esc(quienTxt())}</b>${$('fPersona').value ? '' : ' (para una sola persona, elegila antes en el filtro Persona)'}.${$('fRemitos').checked ? ' Incluye el EPP de los remitos.' : ''}<span id="infRango"><br>Fechas: <b>${rangoTxt() || 'todas'}</b>${rangoTxt() ? '' : ' (para elegirlas, usá Desde y Hasta en los filtros)'}.</span>`;
+  $('infForm').infTipo.value = rangoTxt() ? 'fechas' : 'repo';
   $('infAviso').innerHTML = '';
   infTipoCambio();
   $('infDlg').showModal();
 };
-function infTipoCambio() { $('infOpRepo').style.display = $('infForm').infTipo.value === 'repo' ? '' : 'none'; }
+function infTipoCambio() { $('infOpRepo').style.display = $('infForm').infTipo.value === 'repo' ? '' : 'none'; $('infRango').style.display = $('infForm').infTipo.value === 'fechas' ? '' : 'none'; }
 $('infForm').addEventListener('change', e => { if (e.target.name === 'infTipo') infTipoCambio(); });
 $('infCerrar').onclick = () => $('infDlg').close();
 $('infForm').addEventListener('click', e => {
@@ -1012,7 +1052,7 @@ $('infForm').addEventListener('submit', e => {
   if (!sel.length) { $('infAviso').innerHTML = '<div class="aviso mal">Elegí al menos una cosa.</div>'; return; }
   st.infSel = sel;
   const tipo = $('infForm').infTipo.value;
-  const cuerpo = tipo === 'repo' ? docReposicion(sel, $('infPronto').checked, $('infSinReg').checked) : docEstado(sel);
+  const cuerpo = tipo === 'repo' ? docReposicion(sel, $('infPronto').checked, $('infSinReg').checked) : tipo === 'fechas' ? docFechas(sel) : docEstado(sel);
   $('doc').innerHTML = `<table class="d-pag"><thead><tr><td><div class="d-esp"></div></td></tr></thead><tfoot><tr><td><div class="d-esp"></div></td></tr></tfoot><tbody><tr><td>${cuerpo}</td></tr></tbody></table>`;
   $('infDlg').close();
   document.body.classList.add('con-doc');
@@ -1132,14 +1172,24 @@ function docEstado(sel) {
     (prox.length ? `<div class="d-sec">Detalle por persona</div><table class="d-tab"><thead><tr><th class="c">N°</th><th>Apellido y nombre</th><th>Elemento</th><th class="c">Talle</th><th class="c">Cant.</th><th>Última entrega</th><th>Próxima entrega</th><th>Situación</th></tr></thead>${cuerpo}</table>` : '<p>No hay entregas registradas de los elementos elegidos.</p>') +
     `<p class="d-nota">${hayDoble ? '(*) Más de una unidad del mismo elemento entregada el mismo día. ' : ''}Datos tomados de las planillas de entrega firmadas por el personal.</p>` + firmas();
 }
+function docFechas(sel) {
+  const { ns, lista } = baseInforme(sel);
+  const filas = porFechas(lista).filter(e => sel.includes(e.tipo)).sort((a, b) => (a.fecha || '9').localeCompare(b.fecha || '9') || (ns.get(a.pkey) || '').localeCompare(ns.get(b.pkey) || '', 'es'));
+  const cuerpo = filas.map((e, i) => `<tr><td class="c">${i + 1}</td><td class="f">${esc(verFecha(e.fecha) || '–')}</td><td>${esc(ns.get(e.pkey) || e.persona)}</td><td>${esc(e.prenda)}</td><td class="c">${esc(e.talle || '–')}</td><td class="c">${fmt(e.cantidad)}</td></tr>`).join('');
+  return membrete() + `<h1 class="d-tit">Entregas de ropa de trabajo y EPP por fecha</h1>` +
+    datosDoc([['Fecha de emisión', hoyTxt()], ['Período', rangoTxt() || 'Todas las fechas'], ['Alcance', esc(quienTxt())], ['Elementos', esc(sel.join(', '))],
+      ['Resumen', `Entregas: <b>${filas.length}</b> · Personas: <b>${new Set(filas.map(e => e.pkey)).size}</b>`]]) +
+    (filas.length ? `<table class="d-tab"><thead><tr><th class="c">N°</th><th>Fecha</th><th>Apellido y nombre</th><th>Qué se entregó</th><th class="c">Talle</th><th class="c">Cant.</th></tr></thead><tbody>${cuerpo}</tbody></table>` : '<p>No hay entregas en esas fechas.</p>') +
+    `<p class="d-nota">Datos tomados de las planillas de entrega firmadas por el personal.</p>` + firmas();
+}
 $('csvBtn').onclick = () => {
   const lista = filtrar(entregas()), ns = nombres(entregas());
   const q = c => `"${String(c ?? '').replace(/"/g, '""')}"`;
   const lineas = [['Persona', 'Qué', 'Detalle', 'Talle', 'Cantidad ese día', 'Más de uno el mismo día', 'Se le entregó', 'Le toca de nuevo', 'Estado', 'De dónde'].join(';')];
   for (const e of proximas(lista).sort((a, b) => (a.vence || '9').localeCompare(b.vence || '9')))
     lineas.push([ns.get(e.pkey), e.tipo, e.prenda, e.talle, fmt(e.cantidad), e.doble ? fmt(e.cuantos) + ' ' + unidad(e.tipo, e.cuantos) : '', verFecha(e.fecha), verFecha(e.vence), ETQ[e.estado], e.origen === 'remito' ? 'Remito ' + e.remito : e.origen === 'planilla' ? 'Planilla' : 'A mano'].map(q).join(';'));
-  lineas.push('', 'Todas las entregas', ['Fecha', 'Persona', 'Qué se entregó', 'Talle', 'Cantidad', 'De dónde'].join(';'));
-  for (const e of [...lista].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')))
+  lineas.push('', q('Todas las entregas' + (rangoTxt() ? ' ' + rangoTxt() : '')), ['Fecha', 'Persona', 'Qué se entregó', 'Talle', 'Cantidad', 'De dónde'].join(';'));
+  for (const e of [...porFechas(lista)].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')))
     lineas.push([verFecha(e.fecha), e.persona, e.prenda, e.talle, fmt(e.cantidad), e.origen === 'remito' ? 'Remito ' + e.remito : e.origen === 'planilla' ? 'Planilla' : 'A mano'].map(q).join(';'));
   const blob = new Blob(['﻿' + lineas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
