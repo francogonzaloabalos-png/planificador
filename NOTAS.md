@@ -142,3 +142,12 @@ La página publicada es `index.html` (GitHub Pages).
 - **📷 Subir planilla** acepta varias fotos: se revisan y guardan de a una ("foto 1 de 3").
 - Como la misma hoja se sigue completando, al leerla de nuevo avisa los renglones que parecen ya cargados (misma persona, tipo y fecha) y hay un botón para sacarlos. Ojo: dos guantes distintos del mismo día también se marcan.
 - Probado con ?demo=1. Sin probar: una planilla real con Gemini y los datos reales.
+
+## v37 (29/12/2026, publicada): planilla actualizada y copia en Drive
+- Pedido de Franco: que las fotos que sube por el planificador queden también en Drive ("REGISTRO EPP PLANILLAS", subcarpeta "AAAA-MM-DD - Subidas desde el planificador", separada de lo que ya estaba) y que avise si la foto es de una planilla ya cargada con más datos, para reemplazarla con su OK. Lee Gemini; revisa Franco.
+- **Planilla actualizada** (`buscarPlanilla`, `casar`): compara persona, tipo y fecha, renglón por renglón. Si coincide el 70% o más, propone "Es la misma"; si hay dudas (o el nombre no coincide), no elige nada y obliga a elegir. Al reemplazar: cambia la foto, suma solo los renglones nuevos y no toca los de antes. Siempre pide confirmar.
+- **Copia en Drive:** botón ☁️. Franco pega una vez un Apps Script (lo genera la página con la clave adentro) y su link /exec. La conexión se guarda en `remitos/epp-drive` (`tipo: 'ropa_epp_drive'`), nunca en el código. Cada planilla guarda `drive: {id, fecha}` o `{pendiente: true}`; "Copiar ahora" reintenta.
+- Al reemplazar, la foto anterior que copió el planificador va a la papelera de Drive. Las planillas viejas de la carpeta principal no se tocan nunca.
+- Probado con ?demo=1 y con Drive simulado. Sin probar: Gemini, la sala real y el Drive real.
+
+- Falta: que Franco conecte Drive (botón ☁️) y probar con una planilla real.

@@ -111,6 +111,10 @@ dialog::backdrop{background:rgba(20,25,35,.6)}
 .print-head{display:none}
 tr.doble td{background:#FFF4E0}
 .tag.doble{background:#FFE2B8;color:#8A4B00;margin-top:3px}
+.aviso.match label{display:flex;gap:8px;align-items:flex-start;margin-top:8px;cursor:pointer}
+.aviso.match label input{flex:none;width:16px;height:16px;min-height:0;margin:2px 0 0;padding:0}
+.aviso.match label span{flex:1}
+.solo-nuevos .fila[data-esa]{display:none!important}
 .vista .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
 .vista .btn.doble.act{background:#8A4B00;border-color:#8A4B00}
 table.cruz td{white-space:nowrap;vertical-align:top}
@@ -212,6 +216,7 @@ tr.nueva td{background:#F3F8F6}
       <button class="btn pri" id="subirBtn">📷 Subir planilla</button>
       <button class="btn" id="manoBtn">➕ Cargar a mano</button>
       <button class="btn" id="csvBtn">📊 Excel</button>
+      <button class="btn" id="driveBtn" title="Copiar las fotos de las planillas en una carpeta de Drive">☁️ Conectar Drive</button>
       <button class="btn" id="printBtn">🖨️ Informe</button>
     </div>
   </div>
@@ -252,6 +257,7 @@ tr.nueva td{background:#F3F8F6}
     <div class="cg-foto" id="cgFoto"></div>
     <form id="cgForm" autocomplete="off" novalidate>
       <div id="cgEstado"></div>
+      <div id="cgMatch"></div>
       <label class="gen">Fecha de entrega (para las filas que no tienen) <input type="date" id="cgFecha"></label>
       <div class="fila cab"><span>Persona</span><span>Qué se entregó</span><span>Talle</span><span>Cant.</span><span>Fecha</span><span></span></div>
       <div id="cgFilas"></div>
@@ -293,6 +299,25 @@ tr.nueva td{background:#F3F8F6}
     <div class="baja-lista" id="bajaLista"></div>
     <div id="bajaAviso"></div>
     <div class="pie"><span class="note" id="bajaCuenta" style="margin:0"></span><button type="submit" class="btn pri" id="bajaGuardar">Guardar</button></div>
+  </form>
+</dialog>
+
+<dialog id="driveDlg">
+  <div class="dlg-h"><b>Copiar las fotos en Drive</b><button class="btn sm" id="driveCerrar">Cerrar</button></div>
+  <form id="driveForm" class="inf-f" novalidate>
+    <div id="driveEstado"></div>
+    <details id="drivePasos"><summary>Conectar (se hace una sola vez)</summary>
+      <ol style="padding-left:20px;line-height:1.6">
+        <li>Pegá el link de la carpeta de Drive:<br><input id="driveCarpeta" style="width:100%" placeholder="https://drive.google.com/drive/folders/…"></li>
+        <li><button type="button" class="btn sm" id="driveCopiar">📋 Copiar el script</button></li>
+        <li>Abrí <a href="https://script.google.com/create" target="_blank" rel="noopener">un proyecto nuevo de Apps Script</a>, borrá lo que haya, pegá el script y guardá.</li>
+        <li>Arriba elegí la función <b>darPermiso</b>, tocá <b>Ejecutar</b> y aceptá el permiso.</li>
+        <li><b>Implementar → Nueva implementación → Aplicación web</b>. Ejecutar como: <b>Yo</b>. Quién tiene acceso: <b>Cualquier persona</b>.</li>
+        <li>Copiá el link que termina en /exec y pegalo acá:<br><input id="driveUrl" style="width:100%" placeholder="https://script.google.com/macros/s/…/exec"></li>
+      </ol>
+      <div class="pie"><span></span><button type="submit" class="btn pri" id="driveGuardar">Probar y guardar</button></div>
+    </details>
+    <div id="driveAviso"></div>
   </form>
 </dialog>
 
@@ -582,7 +607,7 @@ function hace(d) {
 const origenTxt = e => e.origen === 'remito' ? `Remito ${esc(e.remito)}` : e.origen === 'planilla' ? 'Planilla' : 'Cargado a mano';
 
 function render() {
-  syncText();
+  syncText(); pintarDrive();
   const todas = entregas();
   pintarPersonas(todas);
   const lista = filtrar(todas), prox = proximas(lista);
@@ -828,17 +853,163 @@ async function leerPlanilla(base64, giro = 0) {
   throw new Error('Las claves de Gemini están en pausa o agotadas por hoy.');
 }
 
+/* ---------- copia de las fotos en Drive ---------- */
+// El planificador no puede escribir solo en Drive: lo hace un Apps Script de Franco (se pega una vez).
+// La conexión se guarda en la sala (remitos/epp-drive), nunca en el código, que es público.
+const DRIVE_ID = 'epp-drive', RE_WEBAPP = /^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/;
+function driveCfg() { const v = st.values[DRIVE_ID]; return v && RE_WEBAPP.test(text(v.url)) && v.clave ? v : null; }
+const driveFaltan = () => Object.entries(st.values).filter(([id, v]) => /^epp-/.test(id) && v?.tipo === 'ropa_epp' && v.foto && v.drive?.pendiente).map(([id]) => id);
+const enviando = new Set();
+async function llamarDrive(cfg, datos) {
+  const r = await fetch(cfg.url, { method: 'POST', body: JSON.stringify({ clave: cfg.clave, ...datos }) });
+  let j; try { j = await r.json(); } catch { throw new Error('Drive no contestó bien. Revisá que la implementación sea para “Cualquier persona”.'); }
+  if (!j.ok) throw new Error(j.error || 'Drive no guardó la foto.');
+  return j;
+}
+async function copiarADrive(id, base64) {
+  const cfg = driveCfg(); if (!cfg || enviando.has(id)) return;
+  enviando.add(id); pintarDrive();
+  try {
+    if (!base64) { const src = await cargarFoto(id); if (!src || src === 'error') throw new Error('No se pudo leer la foto guardada.'); base64 = src.split(',')[1]; }
+    const v = st.values[id]; if (!v) return;
+    const gente = [...new Set(Object.values(v.filas || {}).filter(Boolean).map(f => text(f.persona)))];
+    const r = await llamarDrive(cfg, { accion: 'guardar', planilla: id, fecha: hoyIso(), foto: base64, nombre: gente.length > 2 ? 'Varias personas' : gente.join(' y ') || 'Planilla' });
+    if (st.values[id]) await escribir({ [`remitos/${id}/drive`]: { id: text(r.id), fecha: Date.now(), ...(r.quedo && { quedo: true }) } });
+    st.driveError = '';
+  } catch (e) { st.driveError = e instanceof TypeError ? 'No se pudo conectar con Drive. La foto quedó guardada en el planificador: probá “Copiar ahora” más tarde.' : e.message || 'No se pudo copiar a Drive.'; }
+  finally { enviando.delete(id); pintarDrive(); }
+}
+function pintarDrive() {
+  const cfg = driveCfg(), n = driveFaltan().length;
+  $('driveBtn').textContent = !cfg ? '☁️ Conectar Drive' : enviando.size ? '☁️ Copiando a Drive…' : n ? `☁️ Drive: ${n} sin copiar` : '☁️ Drive conectado';
+  if (!$('driveDlg').open) return;
+  const quedo = Object.entries(st.values).filter(([id, v]) => /^epp-/.test(id) && v?.drive?.quedo).map(([, v]) => text(v.nombre_archivo));
+  $('driveEstado').innerHTML = (cfg ? `<div class="aviso">Conectado: cada foto que guardes se copia sola en una subcarpeta con la fecha del día y “Subidas desde el planificador”.${n ? ` <b>${n === 1 ? 'Falta copiar 1 foto' : `Faltan copiar ${n} fotos`}.</b> <button type="button" class="btn sm" id="driveReint"${enviando.size ? ' disabled' : ''}>Copiar ahora</button>` : ''}</div>` : '')
+    + (st.driveError ? `<div class="aviso mal">${esc(st.driveError)}</div>` : '')
+    + (quedo.length ? `<div class="aviso">En Drive quedó también la foto vieja de: ${esc(quedo.join(', '))}. No la pude borrar.</div>` : '');
+}
+const nuevaClave = () => { let c = st.values[DRIVE_ID]?.clave || sessionStorage.getItem('ropaEpp.claveDrive'); if (!c) { c = (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, ''); } sessionStorage.setItem('ropaEpp.claveDrive', c); return c; };
+const carpetaDe = v => (text(v).match(/folders\/([\w-]{15,})/) || text(v).match(/^([\w-]{20,})$/) || [])[1] || '';
+const scriptDrive = (carpeta, clave) => `// Copia en Drive las fotos de Ropa y EPP del planificador. No compartir: tiene la clave de conexión.
+const CARPETA = '${carpeta}';
+const CLAVE = '${clave}';
+
+// Correr esta función una vez, desde el editor, para dar el permiso de Drive.
+function darPermiso() { Logger.log('Listo: ' + DriveApp.getFolderById(CARPETA).getName()); }
+
+function doPost(e) {
+  try {
+    const d = JSON.parse(e.postData.contents);
+    if (d.clave !== CLAVE) return responder({ ok: false, error: 'La clave no coincide: copiá el script de nuevo.' });
+    const madre = DriveApp.getFolderById(CARPETA);
+    if (d.accion === 'probar') return responder({ ok: true, carpeta: madre.getName() });
+    if (d.accion !== 'guardar' || !/^epp-[\\w-]+$/.test(d.planilla) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(d.fecha)) return responder({ ok: false, error: 'Pedido no válido.' });
+    const bytes = Utilities.base64Decode(d.foto);
+    if ((bytes[0] & 255) !== 255 || (bytes[1] & 255) !== 216) return responder({ ok: false, error: 'No es una foto JPG.' });
+    const nombre = String(d.nombre || 'Planilla').replace(/[\\\\/:*?"<>|]/g, ' ').slice(0, 100) + ' - ' + d.fecha + '.jpg';
+    const lock = LockService.getScriptLock(); lock.waitLock(30000);
+    try {
+      // Subcarpeta propia por día: lo que ya estaba en la carpeta no se toca.
+      const titulo = d.fecha + ' - Subidas desde el planificador', subs = madre.getFoldersByName(titulo);
+      const sub = subs.hasNext() ? subs.next() : madre.createFolder(titulo);
+      const nuevo = sub.createFile(Utilities.newBlob(bytes, 'image/jpeg', nombre));
+      // La foto anterior de la misma planilla va a la papelera (se puede recuperar 30 días).
+      const props = PropertiesService.getScriptProperties(), antes = props.getProperty(d.planilla);
+      props.setProperty(d.planilla, nuevo.getId());
+      let quedo = false;
+      if (antes) { try { DriveApp.getFileById(antes).setTrashed(true); } catch (x) { quedo = true; } }
+      return responder({ ok: true, id: nuevo.getId(), quedo: quedo });
+    } finally { lock.releaseLock(); }
+  } catch (err) { return responder({ ok: false, error: 'Drive: ' + err.message }); }
+}
+function responder(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+`;
+$('driveBtn').onclick = () => {
+  if (!DEMO && !st.ready) { alert('Todavía se están leyendo las entregas.'); return; }
+  const v = st.values[DRIVE_ID];
+  $('driveCarpeta').value = v?.carpeta ? 'https://drive.google.com/drive/folders/' + v.carpeta : ''; $('driveUrl').value = v?.url || '';
+  $('drivePasos').open = !driveCfg(); $('driveAviso').innerHTML = '';
+  $('driveDlg').showModal(); pintarDrive();
+};
+$('driveCerrar').onclick = () => $('driveDlg').close();
+$('driveEstado').addEventListener('click', async e => { if (e.target.id === 'driveReint') for (const id of driveFaltan()) await copiarADrive(id); });
+$('driveCopiar').onclick = async () => {
+  const c = carpetaDe($('driveCarpeta').value);
+  if (!c) { $('driveAviso').innerHTML = '<div class="aviso mal">Primero pegá el link de la carpeta de Drive.</div>'; return; }
+  const codigo = scriptDrive(c, nuevaClave());
+  try { await navigator.clipboard.writeText(codigo); $('driveAviso').innerHTML = '<div class="aviso">Script copiado. Seguí con el paso 3.</div>'; }
+  catch { $('driveAviso').innerHTML = `<div class="aviso">Copialo de acá:</div><textarea readonly rows="6" style="width:100%">${esc(codigo)}</textarea>`; $('driveAviso').querySelector('textarea').select(); }
+};
+$('driveForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const url = $('driveUrl').value.trim(), carpeta = carpetaDe($('driveCarpeta').value), mal = t => { $('driveAviso').innerHTML = `<div class="aviso mal">${esc(t)}</div>`; };
+  if (!carpeta) return mal('Falta el link de la carpeta de Drive.');
+  if (!RE_WEBAPP.test(url)) return mal('El link de la aplicación web tiene que empezar con https://script.google.com/ y terminar en /exec.');
+  const cfg = { tipo: 'ropa_epp_drive', creado: Date.now(), url, clave: nuevaClave(), carpeta };
+  $('driveGuardar').disabled = true; $('driveAviso').innerHTML = '<div class="aviso">Probando la conexión…</div>';
+  try {
+    const r = await llamarDrive(cfg, { accion: 'probar' });
+    await escribir({ [`remitos/${DRIVE_ID}`]: cfg });
+    st.driveError = ''; $('driveAviso').innerHTML = `<div class="aviso">Listo, conectado con la carpeta “${esc(r.carpeta)}”.</div>`; $('drivePasos').open = false; pintarDrive();
+  } catch (err) { mal(err instanceof TypeError ? 'No se pudo entrar al link. Revisá que la implementación sea para “Cualquier persona”.' : err.message); }
+  finally { $('driveGuardar').disabled = false; }
+});
+
 /* ---------- cargar (foto de planilla o a mano) ---------- */
-const cg = { turno: 0, jpeg: '', nombre: '', file: null, giro: 0, cola: [], total: 0, guardado: false };
-const filaHtml = (f = {}) => `<div class="fila${f.duda ? ' duda' : ''}"${f.repetida ? ' data-rep' : ''}>${f.duda ? `<div class="duda-txt">⚠️ ${esc(f.duda)}</div>` : ''}
+const cg = { turno: 0, jpeg: '', nombre: '', file: null, giro: 0, cola: [], total: 0, guardado: false, match: null, modo: '' };
+const filaHtml = (f = {}) => `<div class="fila${f.duda ? ' duda' : ''}"${f.repetida ? ' data-rep' : ''}${f.enEsa ? ' data-esa' : ''}>${f.duda ? `<div class="duda-txt">⚠️ ${esc(f.duda)}</div>` : ''}
   <span data-lbl="Persona"><input data-c="persona" list="dlPersonas" value="${esc(f.persona)}" placeholder="Apellido y nombre"></span>
   <span data-lbl="Qué se entregó"><input data-c="prenda" list="dlPrendas" value="${esc(f.prenda)}" placeholder="ej. Botines"></span>
   <span data-lbl="Talle"><input data-c="talle" value="${esc(f.talle)}"></span>
   <span data-lbl="Cant."><input class="num" data-c="cantidad" inputmode="decimal" value="${esc(f.cantidad ?? '1')}"></span>
   <span data-lbl="Fecha"><input type="date" data-c="fecha" value="${esc(f.fecha)}"></span>
   <button type="button" class="x" data-quitar title="Quitar fila">✕</button></div>`;
+// Empareja uno a uno los renglones leídos con los ya cargados: primero la misma prenda exacta, después el mismo tipo.
+function casar(filas, cargadas, clave, conPersona = true) {
+  const k = f => (conPersona ? clave(f.persona) + '|' : '') + tipoDe(f.prenda).key + '|' + f.fecha;
+  const libres = cargadas.filter(f => f.fecha).map(f => ({ k: k(f), p: normalize(f.prenda) })), si = filas.map(() => false);
+  for (const exacta of [true, false]) filas.forEach((f, i) => {
+    if (si[i] || !f.fecha) return;
+    const j = libres.findIndex(l => l.k === k(f) && (!exacta || l.p === normalize(f.prenda)));
+    if (j >= 0) { libres.splice(j, 1); si[i] = true; }
+  });
+  return si;
+}
+// ¿Es una planilla que ya está, con más renglones? "segura" o "duda"; siempre decide la persona.
+function buscarPlanilla(filas, clave) {
+  let mejor = null;
+  for (const [id, v] of Object.entries(st.values)) {
+    if (!/^epp-/.test(id) || v?.tipo !== 'ropa_epp' || !v.foto) continue;
+    const suyas = Object.values(v.filas || {}).filter(Boolean).map(f => ({ persona: text(f.persona), prenda: text(f.prenda), fecha: leerFecha(f.fecha) }));
+    if (!suyas.length) continue;
+    let si = casar(filas, suyas, clave), n = si.filter(Boolean).length, r = n / suyas.length, nivel = 0, otroNombre = false;
+    if (n >= 2 && r >= .7 && filas.length >= suyas.length) nivel = 2;
+    else if (n && (r >= .3 || n >= 3)) nivel = 1;
+    else {
+      // Mismas cosas y fechas pero otro nombre: puede ser el nombre mal leído.
+      const s2 = casar(filas, suyas, clave, false), n2 = s2.filter(Boolean).length;
+      if (n2 >= 4 && n2 / suyas.length >= .8) { si = s2; n = n2; nivel = 1; otroNombre = true; }
+    }
+    if (nivel && (!mejor || nivel > mejor.nivel || nivel === mejor.nivel && n > mejor.n))
+      mejor = { id, nivel, n, si, total: suyas.length, otroNombre, gente: [...new Set(suyas.map(f => f.persona))].join(', ') };
+  }
+  return mejor;
+}
+function pintarMatch() {
+  const m = cg.match; if (!m) { $('cgMatch').innerHTML = ''; return; }
+  const nuevos = m.si.filter(x => !x).length, faltan = m.total - m.n;
+  $('cgMatch').innerHTML = `<div class="aviso match"><b>${m.nivel === 2 ? '🔄 Esta planilla ya está cargada y parece actualizada.' : '❓ No estoy seguro: puede ser una planilla que ya está cargada.'}</b><br>
+    La que está: <b>${esc(m.gente)}</b>, ${m.total} ${m.total === 1 ? 'renglón' : 'renglones'} (${m.n} ${m.n === 1 ? 'coincide' : 'coinciden'} con esta foto).${m.otroNombre ? ' <b>El nombre no coincide.</b>' : ''} <button type="button" class="btn sm" data-foto-ant>Ver foto anterior</button>
+    <label><input type="radio" name="cgModo" value="reemplaza"${cg.modo === 'reemplaza' ? ' checked' : ''}> <span><b>Es la misma:</b> cambiar la foto y ${nuevos ? `sumar solo ${nuevos === 1 ? 'el renglón nuevo' : `los ${nuevos} renglones nuevos`}` : 'no sumar nada (no hay renglones nuevos)'}</span></label>
+    <label><input type="radio" name="cgModo" value="aparte"${cg.modo === 'aparte' ? ' checked' : ''}> <span><b>Es otra:</b> guardarla aparte, sin tocar la anterior</span></label>
+    ${cg.modo === 'reemplaza' ? `<div>Abajo quedan solo los renglones nuevos. Si alguno ya estaba, sacalo con ✕.${faltan ? ` ${faltan === 1 ? 'Hay 1 renglón de antes que no encontré' : `Hay ${faltan} renglones de antes que no encontré`} en la foto nueva: ${faltan === 1 ? 'queda como estaba' : 'quedan como estaban'}.` : ''}</div>` : ''}</div>`;
+  $('cgFilas').classList.toggle('solo-nuevos', cg.modo === 'reemplaza');
+}
+$('cgMatch').addEventListener('change', e => { if (e.target.name === 'cgModo') { cg.modo = e.target.value; pintarMatch(); } });
+$('cgMatch').addEventListener('click', e => { if (e.target.closest('[data-foto-ant]')) verFoto(cg.match.id); });
+function limpiarMatch() { cg.match = null; cg.modo = ''; $('cgMatch').innerHTML = ''; $('cgFilas').classList.remove('solo-nuevos'); }
 function abrirCarga({ foto = '', titulo = 'Cargar a mano' } = {}) {
-  cg.turno++;
+  cg.turno++; limpiarMatch();
   $('cgTit').textContent = titulo;
   $('cgEstado').innerHTML = '';
   $('cgFecha').value = foto ? '' : hoyIso();
@@ -906,23 +1077,26 @@ function llenarCarga(datos, girada) {
   const todas = entregas(), ns = nombres(todas), clave = unirPersonas([...todas.map(e => e.persona), ...datos.filas.map(f => text(f.persona))]);
   const conocido = new Map(); for (const e of todas) conocido.set(clave(e.persona), ns.get(e.pkey) || e.persona);
   // La misma hoja se sigue completando: lo que ya se cargó de una foto anterior se avisa para no repetirlo.
-  const huella = (persona, prenda, fecha) => fecha ? clave(persona) + '|' + tipoDe(prenda).key + '|' + fecha : '';
-  const cargadas = new Set(todas.filter(e => e.editable).map(e => huella(e.persona, e.prenda, e.fecha)).filter(Boolean));
-  const filas = datos.filas.filter(f => text(f.persona) || text(f.prenda)).map(f => {
+  const leidas = datos.filas.filter(f => text(f.persona) || text(f.prenda));
+  const simples = leidas.map(f => ({ persona: conocido.get(clave(text(f.persona))) || text(f.persona), prenda: text(f.prenda), fecha: leerFecha(f.fecha) || general }));
+  const yaEsta = casar(simples, todas.filter(e => e.editable), clave);
+  cg.match = buscarPlanilla(simples, clave); cg.modo = cg.match?.nivel === 2 ? 'reemplaza' : '';
+  const filas = leidas.map((f, i) => {
     const leida = text(f.persona), persona = conocido.get(clave(leida)) || leida, nota = text(f.nota);
     const dudosa = /dudos|ilegible/i.test(`${nota} ${f.prenda} ${f.persona} ${f.cantidad}`);
-    const repetida = cargadas.has(huella(persona, text(f.prenda), leerFecha(f.fecha) || general));
-    return { persona, repetida, prenda: [text(f.prenda), nota.replace(/\bdudos[oa]\b/i, '').replace(/^[\s·,.-]+|[\s·,.-]+$/g, '')].filter(Boolean).join(' · '),
+    const repetida = yaEsta[i], enEsa = !!cg.match?.si[i];
+    return { persona, repetida, enEsa, prenda: [text(f.prenda), nota.replace(/\bdudos[oa]\b/i, '').replace(/^[\s·,.-]+|[\s·,.-]+$/g, '')].filter(Boolean).join(' · '),
       talle: text(f.talle), cantidad: num(f.cantidad) ?? 1, fecha: leerFecha(f.fecha), dudosa,
       duda: [repetida ? 'Parece que ya está cargado: si es la misma entrega, sacalo con ✕.' : '', dudosa ? 'Costó leer este renglón: revisalo con la foto.' : ''].filter(Boolean).join(' ') };
   });
   $('cgFilas').innerHTML = filas.map(filaHtml).join('') || filaHtml({ cantidad: '1' });
+  pintarMatch();
   const sinFecha = filas.some(f => !f.fecha) && !general;
   const esperados = num(datos.renglones), dudas = filas.filter(f => f.dudosa).length, repes = filas.filter(f => f.repetida).length;
   $('cgEstado').innerHTML = `<div class="aviso">${girada ? 'La foto estaba girada y la enderecé. ' : ''}Leí ${filas.length} ${filas.length === 1 ? 'entrega' : 'entregas'}. Comparalas con la foto y corregí lo que esté mal antes de guardar.`
     + (esperados > filas.length ? ` <b>Ojo: la hoja parece tener ${esperados} renglones y leí ${filas.length}.</b> Fijate cuál falta y agregalo con ➕ Agregar fila.` : '')
     + (dudas ? ` <b>${dudas} ${dudas === 1 ? 'renglón está marcado' : 'renglones están marcados'} en amarillo</b> porque costó ${dudas === 1 ? 'leerlo' : 'leerlos'}.` : '')
-    + (repes ? ` <b>${repes === 1 ? '1 renglón parece ya cargado' : repes + ' renglones parecen ya cargados'}</b> de antes (en amarillo): si ${repes === 1 ? 'es la misma entrega, sacalo' : 'son las mismas entregas, sacalos'} para no repetir.`
+    + (repes && !cg.match ? ` <b>${repes === 1 ? '1 renglón parece ya cargado' : repes + ' renglones parecen ya cargados'}</b> de antes (en amarillo): si ${repes === 1 ? 'es la misma entrega, sacalo' : 'son las mismas entregas, sacalos'} para no repetir.`
       + ` <button type="button" class="btn sm" id="cgSacarRep">Sacar ${repes === 1 ? 'el repetido' : 'los ' + repes + ' repetidos'}</button>` : '')
     + (sinFecha ? ' <b>Falta la fecha en algunas filas:</b> ponela arriba o en cada fila.' : '') + '</div>';
 }
@@ -932,7 +1106,7 @@ $('cgFoto').addEventListener('click', async e => {
   if (hayDatos && !confirm('Giro la foto y la leo de nuevo. Lo que corregiste en las filas se pierde. ¿Sigo?')) return;
   cg.giro = (cg.giro + 90) % 360;
   cg.jpeg = await fotoJpeg(cg.file, 1250, .72, cg.giro); pintarFotoCarga(cg.jpeg);
-  $('cgFilas').innerHTML = '';
+  $('cgFilas').innerHTML = ''; limpiarMatch();
   leerCarga(false);
 });
 $('cgEstado').addEventListener('click', e => {
@@ -958,7 +1132,10 @@ $('cgFilas').addEventListener('click', e => { if (e.target.closest('[data-quitar
 $('cgForm').addEventListener('submit', async e => {
   e.preventDefault();
   const general = $('cgFecha').value, filas = {}, errores = [];
-  [...$('cgFilas').querySelectorAll('.fila')].forEach((el, i) => {
+  const m = cg.match, reemplaza = !!m && cg.modo === 'reemplaza';
+  if (m && !cg.modo) { $('cgEstado').innerHTML = '<div class="aviso mal">Antes de guardar, elegí si es la misma planilla o es otra.</div>'; $('cgEstado').scrollIntoView({ block: 'nearest' }); return; }
+  if (reemplaza && !st.values[m.id]) { $('cgEstado').innerHTML = '<div class="aviso mal">La planilla anterior ya no está: elegí “Es otra”.</div>'; return; }
+  [...$('cgFilas').querySelectorAll('.fila')].filter(el => !(reemplaza && 'esa' in el.dataset)).forEach((el, i) => {
     const v = c => el.querySelector(`[data-c=${c}]`).value.trim();
     const persona = v('persona'), prenda = v('prenda');
     if (!persona && !prenda) return;
@@ -969,12 +1146,20 @@ $('cgForm').addEventListener('submit', async e => {
     else filas['f' + crypto.randomUUID()] = { persona, prenda, talle: v('talle'), cantidad, fecha };
   });
   if (errores.length) { $('cgEstado').innerHTML = `<div class="aviso mal">${errores.map(esc).join('<br>')}</div>`; return; }
-  if (!Object.keys(filas).length) { $('cgEstado').innerHTML = '<div class="aviso mal">No hay nada para guardar.</div>'; return; }
-  const id = 'epp-' + crypto.randomUUID();
-  const upd = { [`remitos/${id}`]: { tipo: 'ropa_epp', creado: Date.now(), foto: !!cg.jpeg, ...(cg.jpeg && { nombre_archivo: cg.nombre.slice(0, 120) }), filas } };
+  const cuantas = Object.keys(filas).length;
+  if (reemplaza && !confirm(`Se va a reemplazar la foto de la planilla de ${m.gente} por la nueva${cuantas ? ` y sumar ${cuantas === 1 ? '1 renglón' : cuantas + ' renglones'}` : ', sin sumar renglones'}. La foto anterior se borra. ¿Está bien?`)) return;
+  if (!cuantas && !reemplaza) { $('cgEstado').innerHTML = '<div class="aviso mal">No hay nada para guardar.</div>'; return; }
+  const id = reemplaza ? m.id : 'epp-' + crypto.randomUUID(), conDrive = !!cg.jpeg && !!driveCfg();
+  const upd = reemplaza ? { [`remitos/${id}/foto_actualizada`]: Date.now(), ...(conDrive && { [`remitos/${id}/drive`]: { pendiente: true } }) }
+    : { [`remitos/${id}`]: { tipo: 'ropa_epp', creado: Date.now(), foto: !!cg.jpeg, ...(cg.jpeg && { nombre_archivo: cg.nombre.slice(0, 120) }), ...(conDrive && { drive: { pendiente: true } }), filas } };
+  if (reemplaza) for (const [fk, f] of Object.entries(filas)) upd[`remitos/${id}/filas/${fk}`] = f;
   if (cg.jpeg) upd[`imagenes/${id}`] = cg.jpeg;
   $('cgGuardar').disabled = true; $('cgGuardar').textContent = 'Guardando…';
-  try { await escribir(upd); cg.guardado = true; $('cgDlg').close(); st.tab = 'entregas'; render(); }
+  try {
+    const grande = conDrive ? await fotoJpeg(cg.file, 2000, .85, cg.giro) : '';
+    await escribir(upd); st.fotos.delete(id); cg.guardado = true;
+    if (conDrive) copiarADrive(id, grande);
+    $('cgDlg').close(); st.tab = 'entregas'; render(); }
   catch (err) { $('cgEstado').innerHTML = `<div class="aviso mal">${esc(err.message || 'No se pudo guardar.')}</div>`; }
   finally { $('cgGuardar').disabled = false; $('cgGuardar').textContent = 'Guardar'; }
 });
@@ -1215,6 +1400,7 @@ function demoGuardar(upd) {
     const p = ruta.split('/');
     if (p[0] !== 'remitos') continue;
     if (p.length === 2) { if (v === null) delete st.values[p[1]]; else st.values[p[1]] = structuredClone(v); }
+    else if (p.length === 3) st.values[p[1]][p[2]] = structuredClone(v);
     else if (p.length === 4) { if (v === null) delete st.values[p[1]].filas[p[3]]; else st.values[p[1]].filas[p[3]] = structuredClone(v); }
     else if (p.length === 5) st.values[p[1]].filas[p[3]][p[4]] = v;
   }
