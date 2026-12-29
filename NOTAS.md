@@ -151,3 +151,10 @@ La página publicada es `index.html` (GitHub Pages).
 - Probado con ?demo=1 y con Drive simulado. Sin probar: Gemini, la sala real y el Drive real.
 
 - Falta: que Franco conecte Drive (botón ☁️) y probar con una planilla real.
+
+## v38 (29/12/2026, publicada): fotos por revisar
+- Pedido de Franco: cargar todas las fotos primero y que se lean después. Con 2 o más fotos, **📷 Subir planilla** las guarda en `remitos/epp-<id>` (`tipo: 'ropa_epp_cola'`, `estado: espera / leyendo / lista / error`) y la foto en `imagenes/epp-<id>`. Con una sola foto sigue como antes (se lee en el momento).
+- Pestaña **📥 Fotos por revisar** (sale solo si hay). Gemini las lee de a una con la página abierta. Si se corta, a los 5 minutos la retoma cualquier equipo. Si se acaba el cupo, prueba 2 veces más cada 2 minutos y queda en pausa con "Seguir leyendo".
+- No cuentan como entregas hasta que se revisan. Al guardar se borra de la lista y pasa a la próxima lista.
+- Franco avisó el 29/12 que ya conectó Drive (en Drive todavía no había fotos).
+- Probado con ?demo=1. Sin probar: Gemini real, la pausa por cupo y guardar en la sala real.

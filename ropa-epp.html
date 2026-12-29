@@ -245,6 +245,7 @@ tr.nueva td{background:#F3F8F6}
     <button data-tab="informe" class="act">Próximas entregas</button>
     <button data-tab="entregas">Todas las entregas<span class="cnt" id="cEnt"></span></button>
     <button data-tab="corregir">✏️ Corregir una planilla</button>
+    <button data-tab="cola" id="tabCola" hidden>📥 Fotos por revisar<span class="cnt" id="cCola"></span></button>
   </div>
 
   <div id="main"></div>
@@ -614,6 +615,7 @@ function render() {
   const cuenta = k => prox.filter(e => e.estado === k).length;
   const enFechas = porFechas(lista);
   $('cEnt').textContent = enFechas.length;
+  pintarTabCola();
   $('cards').innerHTML = [['', 'Personas', new Set(prox.map(e => e.pkey)).size, ''], ['vencido', 'Ya les toca', cuenta('vencido'), 'mal'],
     ['pronto', `Les toca en ${PRONTO} días`, cuenta('pronto'), 'warn'], ['bien', 'Al día', cuenta('bien'), 'bien']]
     .map(([k, t, v, c]) => k ? `<button class="card ${c}${st.estado === k ? ' act' : ''}" data-estado="${k}" title="Tocá para ver solo estos"><div class="k">${t}</div><div class="v">${v}</div></button>`
@@ -625,6 +627,7 @@ function render() {
   }
   if (st.error) { $('main').innerHTML = `<div class="empty"><b>${esc(st.error)}</b></div>`; return; }
   if (!DEMO && !st.ready) { $('main').innerHTML = `<div class="empty">Leyendo las entregas…</div>`; return; }
+  if (st.tab === 'cola') { renderCola(); return; }
   if (!todas.length) {
     $('main').innerHTML = `<div class="empty"><b>Todavía no hay entregas cargadas.</b><br>Sacale una foto a la planilla de entrega y tocá <b>📷 Subir planilla</b>, o cargala con <b>➕ Cargar a mano</b>.</div>`;
     return;
@@ -956,7 +959,7 @@ $('driveForm').addEventListener('submit', async e => {
 });
 
 /* ---------- cargar (foto de planilla o a mano) ---------- */
-const cg = { turno: 0, jpeg: '', nombre: '', file: null, giro: 0, cola: [], total: 0, guardado: false, match: null, modo: '' };
+const cg = { turno: 0, jpeg: '', nombre: '', file: null, giro: 0, colaId: '', guardado: false, match: null, modo: '' };
 const filaHtml = (f = {}) => `<div class="fila${f.duda ? ' duda' : ''}"${f.repetida ? ' data-rep' : ''}${f.enEsa ? ' data-esa' : ''}>${f.duda ? `<div class="duda-txt">⚠️ ${esc(f.duda)}</div>` : ''}
   <span data-lbl="Persona"><input data-c="persona" list="dlPersonas" value="${esc(f.persona)}" placeholder="Apellido y nombre"></span>
   <span data-lbl="Qué se entregó"><input data-c="prenda" list="dlPrendas" value="${esc(f.prenda)}" placeholder="ej. Botines"></span>
@@ -1023,45 +1026,145 @@ function abrirCarga({ foto = '', titulo = 'Cargar a mano' } = {}) {
 function pintarFotoCarga(foto) {
   $('cgFoto').innerHTML = foto ? `<div class="cg-fotobar"><button type="button" class="btn sm" id="cgGirar" title="Girar la foto y leerla de nuevo">↻ Girar foto</button></div><img src="data:image/jpeg;base64,${foto}" alt="Foto de la planilla" title="Tocá para agrandar">` : '';
 }
-$('manoBtn').onclick = () => { cg.jpeg = ''; cg.file = null; cg.cola = []; abrirCarga(); };
+$('manoBtn').onclick = () => { cg.jpeg = ''; cg.file = null; cg.colaId = ''; abrirCarga(); };
 $('subirBtn').onclick = () => { $('cgFile').value = ''; $('cgFile').click(); };
 $('cgFile').addEventListener('change', async () => {
   const files = [...$('cgFile').files]; if (!files.length) return;
   if (!DEMO && !st.room) { alert('Falta conectar la sincronización del planificador.'); return; }
-  cg.cola = files; cg.total = files.length;
-  siguienteFoto();
-});
-// Con varias fotos elegidas se revisa y guarda una por una.
-async function siguienteFoto() {
-  const file = cg.cola.shift(); if (!file) return;
-  const cual = cg.total > 1 ? ` (foto ${cg.total - cg.cola.length} de ${cg.total})` : '';
+  if (files.length > 1) { sumarACola(files); return; }
   let chica;
-  try { chica = await fotoJpeg(file, 1250, .72); } catch (e) { alert(file.name + ': ' + e.message); return siguienteFoto(); }
-  cg.jpeg = chica; cg.nombre = file.name; cg.file = file; cg.giro = 0;
-  abrirCarga({ foto: chica, titulo: 'Planilla de entrega' + cual });
+  try { chica = await fotoJpeg(files[0], 1250, .72); } catch (e) { alert(e.message); return; }
+  cg.jpeg = chica; cg.nombre = files[0].name; cg.file = files[0]; cg.giro = 0; cg.colaId = '';
+  abrirCarga({ foto: chica, titulo: 'Planilla de entrega' });
   leerCarga(true);
+});
+
+/* ---------- fotos por revisar ---------- */
+// Varias fotos juntas se guardan en la sala (remitos/epp-<id>, tipo ropa_epp_cola) y se leen de a una con la página
+// abierta. No cuentan como entregas hasta que alguien las revisa y guarda.
+const COLA = 'ropa_epp_cola', YO = crypto.randomUUID(), VIEJA = 5 * 60000;
+const cola = () => Object.entries(st.values).filter(([id, v]) => /^epp-/.test(id) && v?.tipo === COLA).sort((a, b) => (a[1].creado || 0) - (b[1].creado || 0) || (a[1].orden || 0) - (b[1].orden || 0));
+const leyendoOtro = v => v.estado === 'leyendo' && Date.now() - (v.desde || 0) < VIEJA;
+const paraLeer = () => cola().filter(([, v]) => v.estado === 'espera' || v.estado === 'leyendo' && !leyendoOtro(v));
+const lector = { activo: false, subiendo: '', pausa: '', fallas: 0, reloj: 0 };
+function pintarTabCola() {
+  const n = cola().length;
+  $('cCola').textContent = n || ''; $('tabCola').hidden = !n && st.tab !== 'cola';
 }
-// Lee la foto (con el giro elegido). Si Gemini dice que está chueca, la endereza una vez y la lee de nuevo.
+async function sumarACola(files) {
+  if (lector.subiendo) { alert('Esperá a que terminen de subir las otras fotos.'); return; }
+  const mal = [], creado = Date.now();
+  st.tab = 'cola';
+  for (const [i, file] of files.entries()) {
+    lector.subiendo = `Subiendo la foto ${i + 1} de ${files.length}… no cierres la página.`; render();
+    const id = 'epp-' + crypto.randomUUID();
+    const nodo = { tipo: COLA, creado, orden: i, estado: 'espera', nombre_archivo: file.name.slice(0, 120) };
+    try {
+      try { await escribir({ [`remitos/${id}`]: nodo, [`imagenes/${id}`]: await fotoJpeg(file, 2000, .85) }); }
+      catch (e) { if (!/permission|denied/i.test(e.message || '')) throw e; await escribir({ [`remitos/${id}`]: nodo, [`imagenes/${id}`]: await fotoJpeg(file, 1250, .72) }); }
+    } catch (e) { mal.push(`${file.name}: ${e.message || 'no se pudo subir'}`); }
+  }
+  lector.subiendo = ''; lector.pausa = ''; lector.fallas = 0; render(); leerCola();
+  if (mal.length) alert('No se pudieron subir estas fotos:\n' + mal.join('\n'));
+}
+async function fotoDeCola(id) {
+  const src = await cargarFoto(id);
+  if (!src || src === 'error') { st.fotos.delete(id); throw new Error('No se pudo cargar la foto guardada.'); }
+  return (await fetch(src)).blob();
+}
+async function leerCola() {
+  if (lector.activo || lector.pausa || (!DEMO && (!st.ready || !st.online))) return;
+  lector.activo = true; clearTimeout(lector.reloj);
+  try {
+    for (let sig; (sig = paraLeer()[0]);) {
+      const id = sig[0], R = `remitos/${id}`;
+      try {
+        await escribir({ [`${R}/estado`]: 'leyendo', [`${R}/desde`]: Date.now(), [`${R}/por`]: YO }); scheduleRender();
+        const l = await leerConGiro(await fotoDeCola(id), 0, true);
+        lector.fallas = 0;
+        if (st.values[id]?.tipo !== COLA || st.values[id].por !== YO) continue;
+        await escribir({ [`${R}/estado`]: 'lista', [`${R}/datos`]: JSON.stringify(l.datos), [`${R}/giro`]: l.giro, [`${R}/girada`]: l.girada });
+      } catch (e) {
+        const msg = e.message || 'No se pudo leer.', cupo = /pausa o agotadas|No hay claves/.test(msg);
+        if (st.values[id]?.tipo === COLA) await escribir({ [`${R}/estado`]: cupo ? 'espera' : 'error', [`${R}/error`]: msg.slice(0, 300) });
+        if (cupo) {
+          // Puede ser el límite por minuto: se prueba de nuevo solo, hasta 3 veces.
+          lector.pausa = msg;
+          if (++lector.fallas < 3 && /pausa/.test(msg)) lector.reloj = setTimeout(() => { lector.pausa = ''; leerCola(); }, 120000);
+          break;
+        }
+      } finally { if (cg.colaId !== id) st.fotos.delete(id); }
+      scheduleRender();
+    }
+  } catch (e) { lector.pausa = e.message || 'Se cortó la conexión.'; }
+  finally { lector.activo = false; scheduleRender(); }
+}
+function resumenCola(v) {
+  try {
+    const d = JSON.parse(v.datos), gente = [...new Set(d.filas.map(f => text(f.persona)).filter(Boolean))];
+    return { gente: gente.slice(0, 3).join(', ') + (gente.length > 3 ? ` y ${gente.length - 3} más` : ''), n: d.filas.length };
+  } catch { return { gente: '', n: 0 }; }
+}
+function renderCola() {
+  const l = cola(), listas = l.filter(([, v]) => v.estado === 'lista').length, faltan = l.filter(([, v]) => v.estado === 'espera' || v.estado === 'leyendo').length;
+  const aviso = lector.subiendo || (faltan && lector.pausa ? '' : faltan ? `Leyendo las fotos: ${faltan === 1 ? 'falta 1' : 'faltan ' + faltan}. Dejá esta página abierta; mientras tanto podés revisar las que ya están listas.` : '');
+  const tag = v => v.estado === 'lista' ? '<span class="tag bien">Lista para revisar</span>' : v.estado === 'error' ? '<span class="tag vencido">No se pudo leer</span>' : v.estado === 'leyendo' && leyendoOtro(v) ? '<span class="tag pronto">Leyendo…</span>' : '<span class="tag sinf">Esperando</span>';
+  $('main').innerHTML = `<p class="note">Estas fotos todavía <b>no cuentan como entregas</b>: abrí cada una, comparala con la foto y guardala. La lista queda en la nube, así que podés seguir otro día o desde otro equipo.</p>
+    ${aviso ? `<div class="aviso">${esc(aviso)}</div>` : ''}${faltan && lector.pausa && !lector.subiendo ? `<div class="aviso mal">Lectura en pausa: ${esc(lector.pausa)} Las fotos no se pierden. <button class="btn sm" data-cola-seguir>Seguir leyendo</button></div>` : ''}
+    ${listas ? `<p><button class="btn pri" data-cola-primera>Revisar ${listas === 1 ? 'la que está lista' : `las ${listas} que están listas`}</button></p>` : ''}
+    ${l.length ? `<div class="box"><div class="tbl-wrap"><table><thead><tr><th>Foto</th><th>Qué leyó</th><th>Estado</th><th></th></tr></thead><tbody>${l.map(([id, v]) => {
+      const q = v.estado === 'lista' ? resumenCola(v) : null;
+      return `<tr data-cola="${esc(id)}"><td>${esc(v.nombre_archivo || 'Foto')}<div class="orig">Subida el ${new Date(v.creado).toLocaleDateString('es-AR')}</div></td>
+        <td>${q ? `${esc(q.gente || 'Sin nombre')}<div class="orig">${q.n} ${q.n === 1 ? 'renglón' : 'renglones'}</div>` : v.estado === 'error' ? `<span class="orig">${esc(v.error)}</span>` : '–'}</td><td>${tag(v)}</td>
+        <td style="white-space:nowrap">${v.estado === 'lista' ? '<button class="btn sm pri" data-cola-ver>Revisar</button>' : v.estado === 'error' ? '<button class="btn sm" data-cola-ver>Cargar a mano</button> <button class="btn sm" data-cola-otra>Leer de nuevo</button>' : ''} <button class="btn sm" data-foto="${esc(id)}">Foto</button> <button class="btn sm" data-cola-quitar title="Quitar de la lista">🗑️</button></td></tr>`;
+    }).join('')}</tbody></table></div></div>` : lector.subiendo ? '' : '<div class="empty"><b>No quedan fotos por revisar.</b><br>Con <b>📷 Subir planilla</b> podés elegir varias juntas.</div>'}`;
+}
+async function revisarCola(id) {
+  const v = st.values[id]; if (v?.tipo !== COLA) return;
+  let datos = null; try { datos = v.estado === 'lista' ? JSON.parse(v.datos) : null; } catch {}
+  try {
+    const blob = await fotoDeCola(id), giro = Number(v.giro) || 0, chica = await fotoJpeg(blob, 1250, .72, giro);
+    cg.jpeg = chica; cg.nombre = v.nombre_archivo || 'foto.jpg'; cg.file = blob; cg.giro = giro; cg.colaId = id;
+    abrirCarga({ foto: chica, titulo: 'Revisar: ' + cg.nombre });
+    if (datos) llenarCarga(datos, v.girada === true);
+    else { $('cgFilas').innerHTML = filaHtml({ cantidad: '1' }); $('cgEstado').innerHTML = '<div class="aviso">Esta foto no se pudo leer. Cargala a mano mirándola, o tocá ↻ Girar foto para leerla de nuevo.</div>'; }
+  } catch (e) { alert(e.message); }
+}
+const primeraLista = () => cola().find(([, v]) => v.estado === 'lista')?.[0];
+$('main').addEventListener('click', async e => {
+  const t = e.target, id = t.closest('tr[data-cola]')?.dataset.cola;
+  try {
+    if (t.closest('[data-cola-seguir]')) { lector.pausa = ''; lector.fallas = 0; leerCola(); render(); }
+    else if (t.closest('[data-cola-primera]')) { const p = primeraLista(); if (p) await revisarCola(p); }
+    else if (t.closest('[data-cola-ver]')) await revisarCola(id);
+    else if (t.closest('[data-cola-otra]')) { await escribir({ [`remitos/${id}/estado`]: 'espera' }); leerCola(); }
+    else if (t.closest('[data-cola-quitar]') && confirm('¿Quitar esta foto de la lista? Se borra sin cargar sus entregas.')) await escribir({ [`remitos/${id}`]: null, [`imagenes/${id}`]: null });
+  } catch (err) { alert(err.message || 'No se pudo guardar.'); }
+});
+
+// Lee una foto; si Gemini dice que está girada, la endereza una vez y la lee de nuevo.
+// Si derecha sigue pareciendo girada, se queda la primera lectura.
+async function leerConGiro(file, giro, auto, alGirar) {
+  const datos = await leerPlanilla(await fotoJpeg(file, 2000, .9, giro), giro), g = Number(datos.giro) || 0;
+  if (auto && [90, 180, 270].includes(g)) {
+    alGirar?.();
+    const nuevo = (giro + g) % 360, otra = await leerPlanilla(await fotoJpeg(file, 2000, .9, nuevo), nuevo);
+    if (!(Number(otra.giro) > 0)) return { datos: otra, giro: nuevo, girada: true };
+  }
+  return { datos, giro, girada: false };
+}
 async function leerCarga(auto) {
   const turno = cg.turno;
   const estado = t => { if (turno === cg.turno) $('cgEstado').innerHTML = `<div class="aviso">${t}</div>`; };
   estado('Leyendo la planilla… puede tardar un minuto.');
   $('cgGuardar').disabled = true;
   try {
-    let datos = await leerPlanilla(await fotoJpeg(cg.file, 2000, .9, cg.giro), cg.giro);
+    const { datos, giro, girada } = await leerConGiro(cg.file, cg.giro, auto, () => estado('La foto estaba girada: la enderecé y la leo de nuevo…'));
     if (turno !== cg.turno) return;
-    let girada = false;
-    const g = Number(datos.giro) || 0;
-    if (auto && [90, 180, 270].includes(g)) {
-      const antes = cg.giro, giro = (cg.giro + g) % 360;
-      estado('La foto estaba girada: la enderecé y la leo de nuevo…');
-      const otra = await leerPlanilla(await fotoJpeg(cg.file, 2000, .9, giro), giro);
-      if (turno !== cg.turno) return;
-      // Si derecha sigue pareciendo girada, se queda la primera lectura
-      if (!(Number(otra.giro) > 0)) { datos = otra; cg.giro = giro; girada = true; cg.jpeg = await fotoJpeg(cg.file, 1250, .72, giro); pintarFotoCarga(cg.jpeg); }
-      else cg.giro = antes;
+    if (girada) {
+      const jpeg = await fotoJpeg(cg.file, 1250, .72, giro); if (turno !== cg.turno) return;
+      cg.giro = giro; cg.jpeg = jpeg; pintarFotoCarga(jpeg);
     }
-    if (turno !== cg.turno) return;
     llenarCarga(datos, girada);
   } catch (e) {
     if (turno !== cg.turno) return;
@@ -1116,10 +1219,9 @@ $('cgEstado').addEventListener('click', e => {
 });
 $('cgCerrar').onclick = () => $('cgDlg').close();
 $('cgDlg').addEventListener('close', () => {
-  const guardado = cg.guardado; cg.turno++; cg.jpeg = ''; cg.guardado = false;
-  const n = cg.cola.length; if (!n) return;
-  if (guardado || confirm(`Esta planilla no se guardó. ${n === 1 ? 'Queda 1 foto' : `Quedan ${n} fotos`}. ¿Seguimos con la próxima?`)) siguienteFoto();
-  else cg.cola = [];
+  const sigue = cg.guardado && cg.colaId, hecha = cg.colaId;
+  cg.turno++; cg.jpeg = ''; cg.guardado = false; cg.colaId = ''; if (hecha) st.fotos.delete(hecha);
+  const p = sigue && primeraLista(); if (p) revisarCola(p);   // al guardar pasa sola a la próxima lista
 });
 $('cgFoto').onclick = e => { if (e.target.tagName === 'IMG') e.target.classList.toggle('zoom'); };
 $('cgMas').onclick = () => {
@@ -1150,16 +1252,18 @@ $('cgForm').addEventListener('submit', async e => {
   if (reemplaza && !confirm(`Se va a reemplazar la foto de la planilla de ${m.gente} por la nueva${cuantas ? ` y sumar ${cuantas === 1 ? '1 renglón' : cuantas + ' renglones'}` : ', sin sumar renglones'}. La foto anterior se borra. ¿Está bien?`)) return;
   if (!cuantas && !reemplaza) { $('cgEstado').innerHTML = '<div class="aviso mal">No hay nada para guardar.</div>'; return; }
   const id = reemplaza ? m.id : 'epp-' + crypto.randomUUID(), conDrive = !!cg.jpeg && !!driveCfg();
+  if (cg.colaId && st.values[cg.colaId]?.tipo !== COLA) { $('cgEstado').innerHTML = '<div class="aviso mal">Esta foto ya no está en la lista: puede que la hayan guardado desde otro equipo. Tocá Cancelar.</div>'; return; }
   const upd = reemplaza ? { [`remitos/${id}/foto_actualizada`]: Date.now(), ...(conDrive && { [`remitos/${id}/drive`]: { pendiente: true } }) }
     : { [`remitos/${id}`]: { tipo: 'ropa_epp', creado: Date.now(), foto: !!cg.jpeg, ...(cg.jpeg && { nombre_archivo: cg.nombre.slice(0, 120) }), ...(conDrive && { drive: { pendiente: true } }), filas } };
   if (reemplaza) for (const [fk, f] of Object.entries(filas)) upd[`remitos/${id}/filas/${fk}`] = f;
   if (cg.jpeg) upd[`imagenes/${id}`] = cg.jpeg;
+  if (cg.colaId) { upd[`remitos/${cg.colaId}`] = null; upd[`imagenes/${cg.colaId}`] = null; }
   $('cgGuardar').disabled = true; $('cgGuardar').textContent = 'Guardando…';
   try {
     const grande = conDrive ? await fotoJpeg(cg.file, 2000, .85, cg.giro) : '';
     await escribir(upd); st.fotos.delete(id); cg.guardado = true;
     if (conDrive) copiarADrive(id, grande);
-    $('cgDlg').close(); st.tab = 'entregas'; render(); }
+    st.tab = cg.colaId ? 'cola' : 'entregas'; $('cgDlg').close(); render(); }
   catch (err) { $('cgEstado').innerHTML = `<div class="aviso mal">${esc(err.message || 'No se pudo guardar.')}</div>`; }
   finally { $('cgGuardar').disabled = false; $('cgGuardar').textContent = 'Guardar'; }
 });
@@ -1425,7 +1529,7 @@ $('mesesTxt').textContent = MESES;
 if (DEMO) { cargarDemo(); render(); }
 else {
   connect(); render();
-  setInterval(() => { const before = st.conn; connect(); if (before !== st.conn) render(); }, 3000);
+  setInterval(() => { const before = st.conn; connect(); if (before !== st.conn) render(); if (paraLeer().length) leerCola(); }, 3000);
 }
 </script>
 </body>
