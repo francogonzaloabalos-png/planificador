@@ -840,40 +840,45 @@ const SCHEMA = { type: 'OBJECT', properties: {
 const MODELO = 'gemini-3.8-flash', MODELO_SIMPLE = 'gemini-3.5-flash-lite';
 // Errores pasajeros de Gemini (503 = saturado): no son culpa de la foto, hay que esperar y probar de nuevo.
 const PASAJERO = /error 5\d\d|no respondió|saturado/i, esperar = ms => new Promise(r => setTimeout(r, ms));
-async function pedirGemini(key, base64) {
-  const pedir = modelId => requestGeminiTranscription({ key, base64, modelId, prompt: PROMPT, responseSchema: SCHEMA });
-  for (const pausa of [4000, 12000, 0]) {
-    try { return { json: await pedir(MODELO) }; }
+async function pedirGemini(key, base64, modelId) {
+  // Si está saturado, el modelo que mejor lee se prueba 3 veces antes de pasar al más simple.
+  for (const pausa of modelId === MODELO ? [4000, 12000, 0] : [0]) {
+    try { return await requestGeminiTranscription({ key, base64, modelId, prompt: PROMPT, responseSchema: SCHEMA }); }
     catch (e) {
-      if (e instanceof GeminiQuotaError) throw e;
-      if (/404/.test(e.message || '')) return { json: await pedir('') };   // esa clave no tiene el modelo: el automático
-      if (!PASAJERO.test(e.message || '')) throw e;
-      if (!pausa || /no respondió/.test(e.message)) break;
+      if (e instanceof GeminiQuotaError || !pausa || !/error 5\d\d/.test(e.message || '')) throw e;
       await esperar(pausa);
     }
   }
-  // El que mejor lee sigue saturado: se prueba con el más simple y se avisa que hay que revisar más.
-  try { return { json: await pedir(MODELO_SIMPLE), simple: true }; }
-  catch (e) {
-    if (e instanceof GeminiQuotaError || !PASAJERO.test(e.message || '')) throw e;
-    throw new Error('Gemini está saturado en este momento (no es problema de la foto).');
-  }
 }
+// El límite de Gemini es por clave y por modelo: se recuerda cuál está frenada y hasta cuándo.
+const frenadas = new Map();
 async function leerPlanilla(base64, giro = 0) {
   if (DEMO) { await new Promise(r => setTimeout(r, 400)); if (demoSatura-- > 0) throw new Error('Gemini está saturado en este momento (no es problema de la foto).'); return demoLectura(giro); }
   const claves = await clavesGemini();
   if (!claves.length) throw new Error('No hay claves de Gemini configuradas en Control de remitos.');
-  for (const k of claves) {
-    if (k.until > Date.now()) continue;
+  let saturado = false;
+  // Primero todas las claves con el modelo que mejor lee; si ninguna puede, todas con el más simple.
+  for (const modelo of [MODELO, MODELO_SIMPLE]) for (const k of claves) {
+    const freno = k.value + '|' + modelo;
+    if (frenadas.get(freno)?.until > Date.now()) continue;
     try {
-      const { json, simple } = await pedirGemini(k.value, base64);
-      const datos = geminiTranscriptionData(json);
+      const datos = geminiTranscriptionData(await pedirGemini(k.value, base64, modelo));
       if (!Array.isArray(datos?.filas)) throw new Error('Gemini no devolvió una lista de filas.');
-      if (simple) datos.simple = true;
+      if (modelo === MODELO_SIMPLE) datos.simple = true;
       return datos;
-    } catch (e) { if (!(e instanceof GeminiQuotaError)) throw e; }
+    } catch (e) {
+      if (e instanceof GeminiQuotaError) frenadas.set(freno, e.block);
+      else if (PASAJERO.test(e.message || '')) { saturado = true; break; }   // está saturado para todas las claves
+      else if (!/404/.test(e.message || '')) throw e;
+    }
   }
-  throw new Error('Las claves de Gemini están en pausa o agotadas por hoy.');
+  if (saturado) throw new Error('Gemini está saturado en este momento (no es problema de la foto).');
+  const frenos = claves.flatMap(k => [MODELO, MODELO_SIMPLE].map(m => frenadas.get(k.value + '|' + m))).filter(b => b?.until > Date.now());
+  const cuantas = claves.length === 1 ? 'La única clave de Gemini cargada' : `Las ${claves.length} claves de Gemini`;
+  if (!frenos.length) throw new Error(`${cuantas} no ${claves.length === 1 ? 'tiene' : 'tienen'} acceso a los modelos que leen las fotos.`);
+  if (frenos.some(b => b.status !== 'daily')) throw new Error(`${cuantas} ${claves.length === 1 ? 'está' : 'están'} en pausa por muchos pedidos seguidos.`);
+  const hora = new Date(Math.min(...frenos.map(b => b.until))).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
+  throw new Error(`${cuantas} ${claves.length === 1 ? 'llegó' : 'llegaron'} al límite de hoy. Se renueva a las ${hora}.`);
 }
 
 /* ---------- copia de las fotos en Drive ---------- */
@@ -1107,12 +1112,12 @@ async function leerCola() {
         if (st.values[id]?.tipo !== COLA || st.values[id].por !== YO) continue;
         await escribir({ [`${R}/estado`]: 'lista', [`${R}/datos`]: JSON.stringify(l.datos), [`${R}/giro`]: l.giro, [`${R}/girada`]: l.girada });
       } catch (e) {
-        const msg = e.message || 'No se pudo leer.', satura = PASAJERO.test(msg), cupo = satura || /pausa o agotadas|No hay claves/.test(msg);
+        const msg = e.message || 'No se pudo leer.', satura = PASAJERO.test(msg), cupo = satura || /en pausa|límite de hoy|No hay claves/.test(msg);
         if (st.values[id]?.tipo === COLA) await escribir({ [`${R}/estado`]: cupo ? 'espera' : 'error', [`${R}/error`]: msg.slice(0, 300) });
         if (cupo) {
           // Límite por minuto o Gemini saturado: se prueba de nuevo solo cada 2 minutos.
           lector.pausa = msg;
-          lector.solo = ++lector.fallas < (satura ? 15 : 3) && !/No hay claves/.test(msg);
+          lector.solo = ++lector.fallas < (satura ? 15 : 5) && !/No hay claves|límite de hoy/.test(msg);
           if (lector.solo) lector.reloj = setTimeout(() => { lector.pausa = ''; leerCola(); }, 120000);
           break;
         }
@@ -1157,14 +1162,14 @@ const primeraLista = () => cola().find(([, v]) => v.estado === 'lista')?.[0];
 $('main').addEventListener('click', async e => {
   const t = e.target, id = t.closest('tr[data-cola]')?.dataset.cola;
   try {
-    if (t.closest('[data-cola-seguir]')) { clearTimeout(lector.reloj); lector.pausa = ''; lector.fallas = 0; leerCola(); render(); }
+    if (t.closest('[data-cola-seguir]')) { clearTimeout(lector.reloj); frenadas.clear(); lector.pausa = ''; lector.fallas = 0; leerCola(); render(); }
     else if (t.closest('[data-cola-todas]')) {
       const l = cola(), listas = l.filter(([, v]) => v.estado === 'lista').length;
       if (listas && !confirm(`Gemini va a leer de nuevo las ${l.length} fotos de la lista, también las ${listas} que ya estaban listas. ¿Sigo?`)) return;
       const upd = {};
       for (const [id2, v] of l) if (!leyendoOtro(v)) for (const [c, x] of [['estado', 'espera'], ['datos', null], ['error', null]]) upd[`remitos/${id2}/${c}`] = x;
       if (Object.keys(upd).length) await escribir(upd);
-      clearTimeout(lector.reloj); lector.pausa = ''; lector.fallas = 0; leerCola(); render();
+      clearTimeout(lector.reloj); frenadas.clear(); lector.pausa = ''; lector.fallas = 0; leerCola(); render();
     }
     else if (t.closest('[data-cola-primera]')) { const p = primeraLista(); if (p) await revisarCola(p); }
     else if (t.closest('[data-cola-ver]')) await revisarCola(id);
@@ -1227,7 +1232,7 @@ function llenarCarga(datos, girada) {
   pintarMatch();
   const sinFecha = filas.some(f => !f.fecha) && !general;
   const esperados = num(datos.renglones), dudas = filas.filter(f => f.dudosa).length, repes = filas.filter(f => f.repetida).length;
-  $('cgEstado').innerHTML = `<div class="aviso">${datos.simple ? '<b>Revisá con más cuidado:</b> Gemini estaba saturado y la leyó con su versión más simple. ' : ''}${girada ? 'La foto estaba girada y la enderecé. ' : ''}Leí ${filas.length} ${filas.length === 1 ? 'entrega' : 'entregas'}. Comparalas con la foto y corregí lo que esté mal antes de guardar.`
+  $('cgEstado').innerHTML = `<div class="aviso">${datos.simple ? '<b>Revisá con más cuidado:</b> la leyó la versión más simple de Gemini, porque la mejor estaba saturada o llegó a su límite. ' : ''}${girada ? 'La foto estaba girada y la enderecé. ' : ''}Leí ${filas.length} ${filas.length === 1 ? 'entrega' : 'entregas'}. Comparalas con la foto y corregí lo que esté mal antes de guardar.`
     + (esperados > filas.length ? ` <b>Ojo: la hoja parece tener ${esperados} renglones y leí ${filas.length}.</b> Fijate cuál falta y agregalo con ➕ Agregar fila.` : '')
     + (dudas ? ` <b>${dudas} ${dudas === 1 ? 'renglón está marcado' : 'renglones están marcados'} en amarillo</b> porque costó ${dudas === 1 ? 'leerlo' : 'leerlos'}.` : '')
     + (repes && !cg.match ? ` <b>${repes === 1 ? '1 renglón parece ya cargado' : repes + ' renglones parecen ya cargados'}</b> de antes (en amarillo): si ${repes === 1 ? 'es la misma entrega, sacalo' : 'son las mismas entregas, sacalos'} para no repetir.`

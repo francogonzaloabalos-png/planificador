@@ -164,3 +164,9 @@ La página publicada es `index.html` (GitHub Pages).
 - Si todo falla, la foto queda en espera y se prueba de nuevo sola cada 2 minutos (hasta 15 veces). Las que ya habían quedado con error 503 vuelven solas a la espera.
 - Probado con errores simulados (`?demo=1&satura=2`). Sin probar con Gemini real.
 - Botón **🔄 Leer todas de nuevo** en "Fotos por revisar" (pedido de Franco): vuelve a leer toda la lista; si hay fotos ya listas, pregunta antes.
+
+## v40 (29/12/2026, publicada): mejor uso de las claves de Gemini
+- A Franco le salió "Las claves de Gemini están en pausa o agotadas por hoy". Ya pasaba de una clave a otra, pero solo con `gemini-3.8-flash`, y salteaba las que Control de remitos había marcado en pausa (con otro modelo).
+- Ahora prueba todas las claves con el modelo bueno y, si ninguna puede, todas con `gemini-3.5-flash-lite` (avisa "Revisá con más cuidado"). Los frenos se recuerdan por clave y modelo (`frenadas`). El aviso dice cuántas claves hay y a qué hora se renueva el límite.
+- Ojo: dos claves del mismo proyecto de Google comparten el límite. Una foto girada gasta dos lecturas.
+- Probado con respuestas simuladas. Sin probar con Gemini real.
