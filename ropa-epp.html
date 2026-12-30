@@ -119,6 +119,18 @@ tr.doble td{background:#FFF4E0}
 .aviso.match label{display:flex;gap:8px;align-items:flex-start;margin-top:8px;cursor:pointer}
 .aviso.match label input{flex:none;width:16px;height:16px;min-height:0;margin:2px 0 0;padding:0}
 .aviso.match label span{flex:1}
+.cmp{margin:8px 0 2px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:6px}
+.cmp summary{cursor:pointer;padding:8px 10px;font-weight:600}
+.cmp .caja{overflow:auto;max-height:340px;border-top:1px solid var(--line)}
+.cmp table{width:100%;border-collapse:collapse;font-size:12.5px;table-layout:fixed}
+.cmp th{white-space:normal;position:sticky;top:0;background:#fff;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.cmp th:last-child{width:88px}
+.cmp td{padding:5px 8px;border-bottom:1px solid var(--line-soft);vertical-align:top;overflow-wrap:anywhere}
+.cmp small{display:block;color:var(--ink-soft)}
+.cmp tr.cambia td{background:#FFF6DA}
+.cmp tr.falta td{background:var(--blue-soft)}
+.cmp .pie-cmp{padding:7px 10px;font-size:12px;color:var(--ink-soft)}
+.cmp-bot{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .solo-nuevos .fila[data-esa]{display:none!important}
 .vista .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
 .vista .btn.doble.act{background:#8A4B00;border-color:#8A4B00}
@@ -264,6 +276,7 @@ tr.nueva td{background:#F3F8F6}
     <form id="cgForm" autocomplete="off" novalidate>
       <div id="cgEstado"></div>
       <div id="cgMatch"></div>
+      <div id="cgOtras"></div>
       <label class="gen">Fecha de entrega (para las filas que no tienen) <input type="date" id="cgFecha"></label>
       <div class="fila cab"><span>Persona</span><span>Qué se entregó</span><span>Talle</span><span>Cant.</span><span>Fecha</span><span></span></div>
       <div id="cgFilas"></div>
@@ -1070,7 +1083,7 @@ $('driveForm').addEventListener('submit', async e => {
 });
 
 /* ---------- cargar (foto de planilla o a mano) ---------- */
-const cg = { turno: 0, jpeg: '', nombre: '', file: null, giro: 0, colaId: '', guardado: false, match: null, modo: '' };
+const cg = { turno: 0, jpeg: '', nombre: '', file: null, giro: 0, colaId: '', guardado: false, match: null, modo: '', otras: [], proxima: '' };
 const filaHtml = (f = {}) => `<div class="fila${f.duda ? ' duda' : ''}"${f.repetida ? ' data-rep' : ''}${f.enEsa ? ' data-esa' : ''}>${f.duda ? `<div class="duda-txt">⚠️ ${esc(f.duda)}</div>` : ''}
   <span data-lbl="Persona"><input data-c="persona" list="dlPersonas" value="${esc(f.persona)}" placeholder="Apellido y nombre"></span>
   <span data-lbl="Qué se entregó"><input data-c="prenda" list="dlPrendas" value="${esc(f.prenda)}" placeholder="ej. Botines"></span>
@@ -1079,13 +1092,15 @@ const filaHtml = (f = {}) => `<div class="fila${f.duda ? ' duda' : ''}"${f.repet
   <span data-lbl="Fecha"><input type="date" data-c="fecha" value="${esc(f.fecha)}"></span>
   <button type="button" class="x" data-quitar title="Quitar fila">✕</button></div>`;
 // Empareja uno a uno los renglones leídos con los ya cargados: primero la misma prenda exacta, después el mismo tipo.
-function casar(filas, cargadas, clave, conPersona = true) {
+const casar = (...a) => casarCon(...a).map(j => j >= 0);
+// Lo mismo, pero dice con cuál quedó cada uno (posición en "cargadas", o -1).
+function casarCon(filas, cargadas, clave, conPersona = true) {
   const k = f => (conPersona ? clave(f.persona) + '|' : '') + tipoDe(f.prenda).key + '|' + f.fecha;
-  const libres = cargadas.filter(f => f.fecha).map(f => ({ k: k(f), p: normalize(f.prenda) })), si = filas.map(() => false);
+  const libres = cargadas.map((f, n) => ({ f, n })).filter(x => x.f.fecha).map(({ f, n }) => ({ n, k: k(f), p: normalize(f.prenda) })), si = filas.map(() => -1);
   for (const exacta of [true, false]) filas.forEach((f, i) => {
-    if (si[i] || !f.fecha) return;
+    if (si[i] >= 0 || !f.fecha) return;
     const j = libres.findIndex(l => l.k === k(f) && (!exacta || l.p === normalize(f.prenda)));
-    if (j >= 0) { libres.splice(j, 1); si[i] = true; }
+    if (j >= 0) si[i] = libres.splice(j, 1)[0].n;
   });
   return si;
 }
@@ -1109,19 +1124,95 @@ function buscarPlanilla(filas, clave) {
   }
   return mejor;
 }
+/* ---------- comparar con otra planilla, lado a lado ---------- */
+const plana = (f, general = '') => ({ persona: text(f.persona), prenda: text(f.prenda), talle: text(f.talle), cantidad: num(f.cantidad) ?? 1, fecha: leerFecha(f.fecha) || general });
+// Los renglones de otra planilla: ya guardada, o leída y todavía en "Fotos por revisar".
+function filasDe(id) {
+  const v = st.values[id];
+  if (v?.tipo === 'ropa_epp') return Object.values(v.filas || {}).filter(Boolean).map(f => plana(f));
+  if (v?.tipo !== COLA || v.estado !== 'lista') return [];
+  try { const d = JSON.parse(v.datos), g = leerFecha(d.fecha_general); return d.filas.filter(f => text(f.persona) || text(f.prenda)).map(f => plana(f, g)); } catch { return []; }
+}
+// Lo que hay ahora en las filas, con lo que ya se corrigió.
+const filasAhora = () => [...$('cgFilas').querySelectorAll('.fila')].map(el => plana(Object.fromEntries([...el.querySelectorAll('[data-c]')].map(i => [i.dataset.c, i.value])), $('cgFecha').value)).filter(f => f.persona || f.prenda);
+function comparar(id, conPersona = true) {
+  const A = filasAhora(), B = filasDe(id), clave = unirPersonas([...entregas().map(e => e.persona), ...A.map(f => f.persona), ...B.map(f => f.persona)]);
+  const con = casarCon(A, B, clave, conPersona), igual = (a, b) => normalize(a.prenda) === normalize(b.prenda) && normalize(a.talle) === normalize(b.talle) && a.cantidad === b.cantidad && (conPersona || clave(a.persona) === clave(b.persona));
+  const filas = A.map((a, i) => con[i] < 0 ? { a, t: 'esta' } : { a, b: B[con[i]], t: igual(a, B[con[i]]) ? 'igual' : 'cambia' });
+  B.forEach((b, j) => { if (!con.includes(j)) filas.push({ b, t: 'otra' }); });
+  const n = t => filas.filter(f => f.t === t).length;
+  return { filas, igual: n('igual'), cambia: n('cambia'), esta: n('esta'), otra: n('otra'), gente: new Set([...A, ...B].map(f => clave(f.persona))).size };
+}
+function tablaComparar(id, titulo, conPersona, pie = '') {
+  const c = comparar(id, conPersona), orden = { cambia: 0, esta: 1, otra: 2, igual: 3 };
+  const celda = f => !f ? '–' : `${esc(f.prenda || '¿?')}<small>${[esc(verFecha(f.fecha) || 'sin fecha'), f.talle ? 'T ' + esc(f.talle) : '', 'cant. ' + fmt(f.cantidad), c.gente > 1 ? esc(f.persona) : ''].filter(Boolean).join(' · ')}</small>`;
+  const que = { igual: '✓ Igual', cambia: '≠ Cambia', esta: 'Solo en esta', otra: 'Solo en la otra' };
+  const partes = [`${c.igual} ${c.igual === 1 ? 'igual' : 'iguales'}`, c.cambia && `${c.cambia} con algún cambio`, c.esta && `${c.esta} solo en esta`, c.otra && `${c.otra} solo en la otra`].filter(Boolean);
+  const cerrada = document.querySelector(`.cmp[data-cmp="${id}"]`)?.open === false;
+  return `<details class="cmp" data-cmp="${esc(id)}"${cerrada ? '' : ' open'}><summary>${c.cambia + c.esta + c.otra ? 'Comparación: ' + partes.join(', ') : '✅ Las dos tienen lo mismo (' + (c.igual === 1 ? '1 renglón' : c.igual + ' renglones') + ')'}</summary>
+    <div class="caja"><table><thead><tr><th>Esta foto</th><th>${titulo}</th><th></th></tr></thead><tbody>${c.filas.sort((x, y) => orden[x.t] - orden[y.t]).map(f => `<tr class="${f.t === 'igual' ? '' : f.t === 'cambia' ? 'cambia' : 'falta'}"><td>${celda(f.a)}</td><td>${celda(f.b)}</td><td>${que[f.t]}</td></tr>`).join('')}</tbody></table></div>${pie ? `<div class="pie-cmp">${pie}</div>` : ''}</details>`;
+}
+// Otras fotos de la lista que parecen la misma hoja (las 3 más parecidas).
+function buscarEnCola(filas) {
+  const l = cola().filter(([id, v]) => id !== cg.colaId && v.estado === 'lista').map(([id]) => ({ id, suyas: filasDe(id) })).filter(x => x.suyas.length);
+  if (!l.length) return [];
+  const clave = unirPersonas([...entregas().map(e => e.persona), ...filas.map(f => f.persona), ...l.flatMap(x => x.suyas.map(f => f.persona))]);
+  return l.map(x => {
+    const min = Math.min(x.suyas.length, filas.length), n = casar(filas, x.suyas, clave).filter(Boolean).length;
+    if (n >= 3 || n && n / min >= .5) return { id: x.id, n, conPersona: true };
+    const n2 = casar(filas, x.suyas, clave, false).filter(Boolean).length;
+    return n2 >= 4 && n2 / min >= .8 ? { id: x.id, n: n2, conPersona: false } : null;
+  }).filter(Boolean).sort((a, b) => b.n - a.n).slice(0, 3);
+}
+function pintarOtras() {
+  cg.otras = cg.otras.filter(o => st.values[o.id]?.tipo === COLA);
+  $('cgOtras').innerHTML = cg.otras.map(o => {
+    const v = st.values[o.id];
+    return `<div class="aviso match" data-otra="${esc(o.id)}"><b>👥 Hay otra foto por revisar que parece la misma planilla.</b><br>La otra: <b>${esc(resumenCola(v).gente || 'Sin nombre')}</b> (${esc(v.nombre_archivo || 'foto')}).${o.conPersona ? '' : ' <b>El nombre no coincide.</b>'} <button type="button" class="btn sm" data-foto-otra>Ver la otra foto</button>
+      ${tablaComparar(o.id, 'La otra foto', o.conPersona)}
+      <div class="cmp-bot"><button type="button" class="btn sm" data-sacar-otra>Quedarme con esta y descartar la otra</button>${cg.colaId ? '<button type="button" class="btn sm" data-sacar-esta>Descartar esta y seguir con la otra</button>' : ''}</div></div>`;
+  }).join('');
+}
+const repintarComparar = () => { if (cg.match) pintarMatch(); if (cg.otras.length) pintarOtras(); };
+async function descartar(id) { await escribir({ [`remitos/${id}`]: null, [`imagenes/${id}`]: null }); st.fotos.delete(id); }
+const avisoDrive = id => st.values[id]?.drive?.id ? '\n\nLa copia que está en Drive queda.' : '';
+function pierde(n, donde) { return n ? `\n\nOjo: tiene ${n === 1 ? '1 renglón que no está' : n + ' renglones que no están'} en ${donde}.` : ''; }
+$('cgOtras').addEventListener('click', async e => {
+  const id = e.target.closest('[data-otra]')?.dataset.otra; if (!id) return;
+  try {
+    if (e.target.closest('[data-foto-otra]')) return verFoto(id);
+    const c = () => comparar(id, cg.otras.find(o => o.id === id).conPersona);
+    if (e.target.closest('[data-sacar-otra]')) {
+      if (!confirm('¿Descartar la otra foto? Se borra de la lista sin cargar sus entregas, y seguís con esta.' + pierde(c().otra, 'esta foto') + avisoDrive(id))) return;
+      await descartar(id); cg.otras = cg.otras.filter(o => o.id !== id); pintarOtras();
+    } else if (e.target.closest('[data-sacar-esta]')) {
+      if (!confirm('¿Descartar esta foto? Se borra de la lista sin cargar sus entregas, y se abre la otra.' + pierde(c().esta, 'la otra') + avisoDrive(cg.colaId))) return;
+      await descartar(cg.colaId); cg.proxima = id; cg.guardado = true; $('cgDlg').close();
+    }
+  } catch (err) { alert(err.message || 'No se pudo descartar.'); }
+});
+$('cgForm').addEventListener('change', e => { if (e.target.closest('#cgFilas') || e.target.id === 'cgFecha') repintarComparar(); });
 function pintarMatch() {
   const m = cg.match; if (!m) { $('cgMatch').innerHTML = ''; return; }
   const nuevos = m.si.filter(x => !x).length, faltan = m.total - m.n;
   $('cgMatch').innerHTML = `<div class="aviso match"><b>${m.nivel === 2 ? '🔄 Esta planilla ya está cargada y parece actualizada.' : '❓ No estoy seguro: puede ser una planilla que ya está cargada.'}</b><br>
     La que está: <b>${esc(m.gente)}</b>, ${m.total} ${m.total === 1 ? 'renglón' : 'renglones'} (${m.n} ${m.n === 1 ? 'coincide' : 'coinciden'} con esta foto).${m.otroNombre ? ' <b>El nombre no coincide.</b>' : ''} <button type="button" class="btn sm" data-foto-ant>Ver foto anterior</button>
-    <label><input type="radio" name="cgModo" value="reemplaza"${cg.modo === 'reemplaza' ? ' checked' : ''}> <span><b>Es la misma:</b> cambiar la foto y ${nuevos ? `sumar solo ${nuevos === 1 ? 'el renglón nuevo' : `los ${nuevos} renglones nuevos`}` : 'no sumar nada (no hay renglones nuevos)'}</span></label>
+    ${st.values[m.id] ? tablaComparar(m.id, 'La que ya está cargada', !m.otroNombre, 'Si elegís “Es la misma”, lo que dice “Cambia” queda como estaba cargado. Para corregirlo, usá ✏️ Corregir una planilla.') : ''}
+    <label><input type="radio" name="cgModo" value="reemplaza"${cg.modo === 'reemplaza' ? ' checked' : ''}> <span><b>Es la misma, me quedo con la foto nueva:</b> cambiar la foto y ${nuevos ? `sumar solo ${nuevos === 1 ? 'el renglón nuevo' : `los ${nuevos} renglones nuevos`}` : 'no sumar nada (no hay renglones nuevos)'}</span></label>
     <label><input type="radio" name="cgModo" value="aparte"${cg.modo === 'aparte' ? ' checked' : ''}> <span><b>Es otra:</b> guardarla aparte, sin tocar la anterior</span></label>
+    <div class="cmp-bot"><button type="button" class="btn sm" data-descartar>🗑️ Descartar esta foto y dejar la que ya está</button></div>
     ${cg.modo === 'reemplaza' ? `<div>Abajo quedan solo los renglones nuevos. Si alguno ya estaba, sacalo con ✕.${faltan ? ` ${faltan === 1 ? 'Hay 1 renglón de antes que no encontré' : `Hay ${faltan} renglones de antes que no encontré`} en la foto nueva: ${faltan === 1 ? 'queda como estaba' : 'quedan como estaban'}.` : ''}</div>` : ''}</div>`;
   $('cgFilas').classList.toggle('solo-nuevos', cg.modo === 'reemplaza');
 }
 $('cgMatch').addEventListener('change', e => { if (e.target.name === 'cgModo') { cg.modo = e.target.value; pintarMatch(); } });
-$('cgMatch').addEventListener('click', e => { if (e.target.closest('[data-foto-ant]')) verFoto(cg.match.id); });
-function limpiarMatch() { cg.match = null; cg.modo = ''; $('cgMatch').innerHTML = ''; $('cgFilas').classList.remove('solo-nuevos'); }
+$('cgMatch').addEventListener('click', async e => {
+  if (e.target.closest('[data-foto-ant]')) return verFoto(cg.match.id);
+  if (!e.target.closest('[data-descartar]')) return;
+  const c = comparar(cg.match.id, !cg.match.otroNombre);
+  if (!confirm('¿Descartar esta foto? No se cargan sus entregas y la planilla que ya está queda igual.' + pierde(c.esta, 'la que ya está cargada') + avisoDrive(cg.colaId))) return;
+  try { if (cg.colaId) { await descartar(cg.colaId); cg.guardado = true; } $('cgDlg').close(); } catch (err) { alert(err.message || 'No se pudo descartar.'); }
+});
+function limpiarMatch() { cg.match = null; cg.modo = ''; cg.otras = []; $('cgMatch').innerHTML = ''; $('cgOtras').innerHTML = ''; $('cgFilas').classList.remove('solo-nuevos'); }
 function abrirCarga({ foto = '', titulo = 'Cargar a mano' } = {}) {
   cg.turno++; limpiarMatch();
   $('cgTit').textContent = titulo;
@@ -1315,7 +1406,7 @@ function llenarCarga(datos, girada) {
   // La misma hoja se sigue completando: lo que ya se cargó de una foto anterior se avisa para no repetirlo.
   const leidas = datos.filas.filter(f => text(f.persona) || text(f.prenda));
   const simples = leidas.map(f => ({ persona: conocido.get(clave(text(f.persona))) || text(f.persona), prenda: text(f.prenda), fecha: leerFecha(f.fecha) || general }));
-  const yaEsta = casar(simples, todas.filter(e => e.editable), clave);
+  const editables = todas.filter(e => e.editable), yaCon = casarCon(simples, editables, clave), yaEsta = yaCon.map(j => j >= 0);
   cg.match = buscarPlanilla(simples, clave); cg.modo = cg.match?.nivel === 2 ? 'reemplaza' : '';
   const filas = leidas.map((f, i) => {
     const leida = text(f.persona), persona = conocido.get(clave(leida)) || leida, nota = text(f.nota);
@@ -1323,10 +1414,11 @@ function llenarCarga(datos, girada) {
     const repetida = yaEsta[i], enEsa = !!cg.match?.si[i];
     return { persona, repetida, enEsa, prenda: [text(f.prenda), nota.replace(/\bdudos[oa]\b/i, '').replace(/^[\s·,.-]+|[\s·,.-]+$/g, '')].filter(Boolean).join(' · '),
       talle: text(f.talle), cantidad: num(f.cantidad) ?? 1, fecha: leerFecha(f.fecha), dudosa,
-      duda: [repetida ? 'Parece que ya está cargado: si es la misma entrega, sacalo con ✕.' : '', dudosa ? 'Costó leer este renglón: revisalo con la foto.' : ''].filter(Boolean).join(' ') };
+      duda: [repetida ? (y => `Parece que ya está cargado: ${y.persona}, ${y.prenda}${y.talle ? ', talle ' + y.talle : ''}, cant. ${fmt(y.cantidad)}, ${verFecha(y.fecha)}. Si es la misma entrega, sacalo con ✕.`)(editables[yaCon[i]]) : '', dudosa ? 'Costó leer este renglón: revisalo con la foto.' : ''].filter(Boolean).join(' ') };
   });
   $('cgFilas').innerHTML = filas.map(filaHtml).join('') || filaHtml({ cantidad: '1' });
-  pintarMatch();
+  cg.otras = buscarEnCola(filasAhora());
+  pintarMatch(); pintarOtras();
   const sinFecha = filas.some(f => !f.fecha) && !general;
   const esperados = num(datos.renglones), dudas = filas.filter(f => f.dudosa).length, repes = filas.filter(f => f.repetida).length;
   $('cgEstado').innerHTML = `<div class="aviso">${datos.simple ? '<b>Revisá con más cuidado:</b> la leyó la versión más simple de Gemini, porque la mejor estaba saturada o llegó a su límite. ' : ''}${girada ? 'La foto estaba girada y la enderecé. ' : ''}Leí ${filas.length} ${filas.length === 1 ? 'entrega' : 'entregas'}. Comparalas con la foto y corregí lo que esté mal antes de guardar.`
@@ -1356,14 +1448,15 @@ $('cgFoto').addEventListener('click', async e => {
 });
 $('cgEstado').addEventListener('click', e => {
   if (e.target.id !== 'cgSacarRep') return;
-  $('cgFilas').querySelectorAll('.fila[data-rep]').forEach(f => f.remove());
+  $('cgFilas').querySelectorAll('.fila[data-rep]').forEach(f => f.remove()); repintarComparar();
   $('cgEstado').innerHTML = `<div class="aviso">${$('cgFilas').children.length ? 'Saqué los repetidos. Revisá los renglones que quedan y guardá.' : 'Todo lo de esta planilla ya estaba cargado: no hay nada nuevo para guardar. Tocá Cancelar.'}</div>`;
 });
 $('cgCerrar').onclick = () => $('cgDlg').close();
 $('cgDlg').addEventListener('close', () => {
   const sigue = cg.guardado && cg.colaId, hecha = cg.colaId;
   cg.turno++; cg.jpeg = ''; cg.guardado = false; cg.colaId = ''; if (hecha) st.fotos.delete(hecha);
-  const p = sigue && primeraLista(); if (p) revisarCola(p);   // al guardar pasa sola a la próxima lista
+  const prox = cg.proxima; cg.proxima = '';
+  const p = sigue && (st.values[prox]?.estado === 'lista' ? prox : primeraLista()); if (p) revisarCola(p);   // al guardar pasa sola a la próxima lista
 });
 $('cgFoto').onclick = e => { if (e.target.tagName === 'IMG') e.target.classList.toggle('zoom'); };
 $('cgMas').onclick = () => {
@@ -1372,7 +1465,7 @@ $('cgMas').onclick = () => {
   $('cgFilas').insertAdjacentHTML('beforeend', filaHtml({ persona, fecha, cantidad: '1' }));
   $('cgFilas').lastElementChild.querySelector(persona ? '[data-c=prenda]' : 'input').focus();
 };
-$('cgFilas').addEventListener('click', e => { if (e.target.closest('[data-quitar]')) e.target.closest('.fila').remove(); });
+$('cgFilas').addEventListener('click', e => { if (e.target.closest('[data-quitar]')) { e.target.closest('.fila').remove(); repintarComparar(); } });
 $('cgForm').addEventListener('submit', async e => {
   e.preventDefault();
   const general = $('cgFecha').value, filas = {}, errores = [];

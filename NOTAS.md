@@ -182,3 +182,11 @@ La página publicada es `index.html` (GitHub Pages).
 - Mirado en la sala real el 30/12: Drive conectado, 69 fotos en la cola (del 29/12, todas con su foto en la nube) y ninguna guardada todavía.
 - Probado con Drive simulado (subir, falla, reintento, guardar, reemplazar). Sin probar con el Drive real.
 - Falta: que Franco abra la v41 y ver que las 69 fotos lleguen al Drive real.
+
+## v42 (30/12/2026, publicada): comparar con la planilla parecida
+- Pedido de Franco: al revisar avisaba que había una parecida, pero no mostraba qué decía la otra. Ahora hay una **comparación lado a lado** (`comparar`, `tablaComparar`): igual / cambia / solo en esta / solo en la otra. Se actualiza al corregir las filas.
+- **Contra lo ya cargado:** además de "Es la misma" y "Es otra", botón "Descartar esta foto y dejar la que ya está". Al elegir "Es la misma", lo que dice "Cambia" queda como estaba cargado.
+- **Entre fotos de la lista** (`buscarEnCola`, antes no se comparaban): muestra hasta 3 parecidas entre las ya leídas, con "Quedarme con esta y descartar la otra" y "Descartar esta y seguir con la otra". Pregunta antes y avisa si se pierden renglones. La copia de Drive de la descartada queda (el script no borra).
+- Los renglones en amarillo por "ya está cargado" ahora dicen cuál es (persona, prenda, talle, cantidad y fecha).
+- Probado con datos de ejemplo, compu y celular simulado. Sin probar: descartar en la sala real.
+- v41 en la sala real (30/12): la copia a Drive anda, 60 de 69 fotos copiadas al momento de mirar.
