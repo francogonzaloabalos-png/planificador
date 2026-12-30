@@ -170,3 +170,15 @@ La página publicada es `index.html` (GitHub Pages).
 - Ahora prueba todas las claves con el modelo bueno y, si ninguna puede, todas con `gemini-3.5-flash-lite` (avisa "Revisá con más cuidado"). Los frenos se recuerdan por clave y modelo (`frenadas`). El aviso dice cuántas claves hay y a qué hora se renueva el límite.
 - Ojo: dos claves del mismo proyecto de Google comparten el límite. Una foto girada gasta dos lecturas.
 - Probado con respuestas simuladas. Sin probar con Gemini real.
+
+## v41 (30/12/2026, publicada): girar sin releer, orden A-Z e historial por persona
+- Pedido de Franco. **Girar** ahora solo gira: no llama a Gemini ni toca las filas. Los grados se guardan en `remitos/<id>/giro` (también en las planillas ya cargadas; la foto guardada no cambia). Está en la ventana de revisar, al tocar "Foto" y en Corregir una planilla. **🔄 Leer de nuevo** es un botón aparte.
+- Fotos por revisar: botón **↻ Girar todas** (un cuarto de vuelta), y al abrir una foto hay ← Anterior / Siguiente →.
+- La lista se ordena sola de la A a la Z por lo que leyó; sin nombre y sin leer van al final. "Revisar" sigue ese mismo orden.
+- Todas las entregas abre en **Historial por persona** (solo lectura: fecha, qué, talle, cantidad y foto). La tabla de antes quedó en "Lista para corregir".
+- Probado con datos de ejemplo (?demo=1). Sin probar: guardar el giro en la sala real y el celular.
+- **Copia en Drive apenas se suben** (Franco vio la carpeta vacía: hasta la v40 se copiaba recién al revisar y guardar). `copiarLoQueFalta` copia de a una, con la página abierta, lo de "Fotos por revisar" que no esté en Drive, también lo subido antes. Va a la subcarpeta del día en que se subió, como "Sin revisar - …"; al guardar, la copia corregida la reemplaza (`drive.clave` = id de la foto en la cola). Si falla 3 veces, espera 5 minutos. No hace falta cambiar el Apps Script. Una sola foto suelta se copia al guardarla.
+- Si se reemplaza una planilla que ya tenía copia en Drive con una foto de la cola, la copia vieja queda y se avisa en ☁️.
+- Mirado en la sala real el 30/12: Drive conectado, 69 fotos en la cola (del 29/12, todas con su foto en la nube) y ninguna guardada todavía.
+- Probado con Drive simulado (subir, falla, reintento, guardar, reemplazar). Sin probar con el Drive real.
+- Falta: que Franco abra la v41 y ver que las 69 fotos lleguen al Drive real.

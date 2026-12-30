@@ -59,6 +59,11 @@ button.card{cursor:pointer} button.card.act{outline:2px solid var(--ink)}
 .tabs button.act{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
 .cnt{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--grey-soft);font-size:11px;margin-left:4px;text-align:center}
 .vista{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;font-size:12.5px;color:var(--ink-soft)}
+.hist details{border-top:1px solid var(--line)}
+.hist details:first-child{border-top:0}
+.hist summary{padding:11px 12px;cursor:pointer;font-size:14px}
+.hist summary .orig{display:inline;margin-left:8px}
+.hist tr.dia td{border-top:2px solid var(--line)}
 .vista .btn.act{background:var(--ink);border-color:var(--ink);color:#fff}
 .box{background:var(--surface);border:1px solid var(--line);border-radius:8px;margin-bottom:14px;overflow:hidden}
 .tbl-wrap{overflow-x:auto}
@@ -323,7 +328,7 @@ tr.nueva td{background:#F3F8F6}
 </dialog>
 
 <dialog id="fotoDlg">
-  <div class="dlg-h"><b id="fotoTit">Foto</b><span><button class="btn sm" id="fotoZoom">🔍 Tamaño real</button> <button class="btn sm" id="fotoCerrar">Cerrar</button></span></div>
+  <div class="dlg-h"><b id="fotoTit">Foto</b><span><span id="fotoPasar" hidden><button class="btn sm" id="fotoAnt">← Anterior</button> <button class="btn sm" id="fotoSig">Siguiente →</button> </span><button class="btn sm" id="fotoGirar" title="Solo gira la foto: no la lee de nuevo">↻ Girar</button> <button class="btn sm" id="fotoZoom">🔍 Tamaño real</button> <button class="btn sm" id="fotoCerrar">Cerrar</button></span></div>
   <div class="dlg-b"><img id="fotoImg" alt="Foto"></div>
 </dialog>
 
@@ -345,7 +350,8 @@ const fmt = n => Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 
 // solo dejan escribir ahí). No tienen version 1, así que Control de remitos y Materiales por obra no las ven.
 const st = {
   values: {}, fotos: new Map(), conn: null, room: null, refs: null, online: false, ready: false, error: '',
-  tab: 'informe', vista: 'fecha', estado: '', pendienteRender: false, doble: false, planilla: ''
+  tab: 'informe', vista: 'fecha', estado: '', pendienteRender: false, doble: false, planilla: '',
+  ent: 'persona', abiertas: new Set()
 };
 
 /* ---------- fechas (siempre AAAA-MM-DD) ---------- */
@@ -723,15 +729,19 @@ function renderCorregir() {
           <td class="n"><input class="num" data-n="cantidad" inputmode="decimal" value="1"></td><td><button class="btn sm" id="corrAgregar">➕ Agregar</button></td></tr>
       </tbody></table></div></div>
     </div>`;
-  if (v.foto) cargarFoto(pl.id).then(src => {
+  if (v.foto) fotoDerecha(pl.id).then(src => {
     const caja = $('corrFoto'); if (!caja || st.planilla !== pl.id) return;
-    caja.innerHTML = src && src !== 'error' ? `<img src="${src}" alt="Foto de la planilla" title="Tocá para agrandar">` : '<div class="msg">No se pudo cargar la foto.</div>';
+    caja.innerHTML = src && src !== 'error' ? `<div class="cg-fotobar"><button type="button" class="btn sm" id="corrGirar" title="Solo gira la foto: no la lee de nuevo">↻ Girar foto</button></div><img src="${src}" alt="Foto de la planilla" title="Tocá para agrandar">` : '<div class="msg">No se pudo cargar la foto.</div>';
   });
 }
 $('main').addEventListener('change', e => { if (e.target.id === 'corrSel') { st.planilla = e.target.value; render(); } });
 $('main').addEventListener('click', async e => {
   const t = e.target;
   if (t.closest('#corrFoto img')) { t.classList.toggle('zoom'); return; }
+  if (t.id === 'corrGirar') {
+    try { await escribir({ [`remitos/${st.planilla}/giro`]: (giroDe(st.planilla) + 90) % 360 }); } catch (err) { alert(err.message || 'No se pudo guardar el giro.'); }
+    return;
+  }
   if (t.id === 'corrNombreBtn') {
     const nuevo = $('corrNombre').value.trim(); if (!nuevo) { alert('Escribí el nombre.'); return; }
     const filas = st.values[st.planilla]?.filas || {}, upd = {};
@@ -757,13 +767,34 @@ $('main').addEventListener('click', async e => {
   }
 });
 
+const entBtns = () => `<div class="vista">Ver: <button class="btn sm${st.ent === 'persona' ? ' act' : ''}" data-ent="persona">Historial por persona</button><button class="btn sm${st.ent === 'lista' ? ' act' : ''}" data-ent="lista">Lista para corregir</button></div>`;
+// Historial: qué se le entregó a cada uno y cuándo, solo para leer. Se toca un nombre y se abre.
+function renderHistorial(lista) {
+  const ns = nombres(entregas()), grupos = new Map(), sola = $('fPersona').value;
+  for (const e of lista) { if (!grupos.has(e.pkey)) grupos.set(e.pkey, []); grupos.get(e.pkey).push(e); }
+  const nombre = k => ns.get(k) || grupos.get(k)[0].persona || 'Sin nombre';
+  $('main').innerHTML = entBtns() + `<p class="note">${rangoTxt() ? `<b>Entregas ${rangoTxt()}.</b> ` : ''}Tocá un nombre para ver todo lo que se le entregó y en qué fecha, de lo más nuevo a lo más viejo. Con “Desde” y “Hasta” elegís las fechas.</p>
+    <div class="box hist">${[...grupos.keys()].sort((a, b) => nombre(a).localeCompare(nombre(b), 'es')).map(k => {
+      const es = grupos.get(k).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || a.prenda.localeCompare(b.prenda, 'es'));
+      return `<details data-pers="${esc(k)}"${sola || st.abiertas.has(k) ? ' open' : ''}><summary><b>${esc(nombre(k))}</b><span class="orig">${es.length} ${es.length === 1 ? 'entrega' : 'entregas'}${es[0].fecha ? ` · última: ${esc(verFecha(es[0].fecha))}` : ''}</span></summary>
+        <div class="tbl-wrap"><table><thead><tr><th>Fecha</th><th>Qué se le entregó</th><th>Talle</th><th class="n">Cant.</th><th>De dónde</th></tr></thead><tbody>${es.map((e, i) => {
+          const nuevo = !i || es[i - 1].fecha !== e.fecha;
+          return `<tr${nuevo ? ' class="dia"' : ''}><td class="f">${nuevo ? `<b>${esc(verFecha(e.fecha) || 'Sin fecha')}</b>` : ''}</td><td>${esc(e.prenda)}</td><td>${esc(e.talle || '–')}</td><td class="n">${fmt(e.cantidad)}</td><td class="orig">${origenTxt(e)}${e.foto ? ` <button class="btn sm" data-foto="${esc(e.rid)}">Foto</button>` : ''}</td></tr>`;
+        }).join('')}</tbody></table></div></details>`;
+    }).join('')}</div>`;
+}
+$('main').addEventListener('toggle', e => {
+  const k = e.target.dataset?.pers; if (k === undefined || $('fPersona').value) return;
+  if (e.target.open) st.abiertas.add(k); else st.abiertas.delete(k);
+}, true);
 function renderEntregas(lista) {
   if (!lista.length) { $('main').innerHTML = `<div class="empty">No hay entregas${rangoTxt() ? ' ' + rangoTxt() : ''} con estos filtros.</div>`; return; }
+  if (st.ent === 'persona') { renderHistorial(lista); return; }
   const filas = [...lista].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.creado - a.creado || a.persona.localeCompare(b.persona, 'es'));
   // Lo que el mismo día se le dio más de una vez a la misma persona (ej. 2 juegos de ropa) se marca en naranja.
   const mismoDia = cuentaMismoDia(lista), total = e => mismoDia.get(claveDia(e)) || 0;
   const marca = e => total(e) > 1 ? `<div><span class="tag doble" title="Ese día se le entregó más de uno">${fmt(total(e))} ${unidad(e.tipo, total(e))} ese día</span></div>` : '';
-  $('main').innerHTML = `<p class="note">${rangoTxt() ? `<b>Entregas ${rangoTxt()}: ${lista.length}.</b> ` : ''}Todo lo entregado, de lo más nuevo a lo más viejo. En naranja, lo que el mismo día se le dio más de una vez (ej. 2 juegos). Lo cargado con planilla o a mano se corrige acá mismo (o en ✏️ Corregir una planilla, con la foto al lado); lo de los remitos se corrige en Materiales por obra.</p>
+  $('main').innerHTML = entBtns() + `<p class="note">${rangoTxt() ? `<b>Entregas ${rangoTxt()}: ${lista.length}.</b> ` : ''}Todo lo entregado, de lo más nuevo a lo más viejo. En naranja, lo que el mismo día se le dio más de una vez (ej. 2 juegos). Lo cargado con planilla o a mano se corrige acá mismo (o en ✏️ Corregir una planilla, con la foto al lado); lo de los remitos se corrige en Materiales por obra.</p>
     <div class="box"><div class="tbl-wrap"><table class="ent"><thead><tr><th>Fecha</th><th>Persona</th><th>Qué se entregó</th><th>Talle</th><th class="n">Cant.</th><th>De dónde</th><th></th></tr></thead><tbody>
     ${filas.map(e => e.editable ? `<tr data-r="${esc(e.rid)}" data-f="${esc(e.fk)}"${total(e) > 1 ? ' class="doble"' : ''}>
         <td><input type="date" data-campo="fecha" value="${esc(e.fecha)}"></td><td><input data-campo="persona" list="dlPersonas" value="${esc(e.persona)}"></td>
@@ -786,11 +817,37 @@ async function cargarFoto(id) {
   } catch { st.fotos.set(id, 'error'); }
   return st.fotos.get(id);
 }
-async function verFoto(id) {
+// Girar es solo para verla derecha: se guarda cuántos grados (remitos/<id>/giro) y nunca se vuelve a leer con Gemini.
+const giroDe = id => (/^epp-/.test(id) && Number(st.values[id]?.giro)) || 0;
+async function fotoDerecha(id, giro = giroDe(id)) {
   const src = await cargarFoto(id);
-  if (!src || src === 'error') { alert('No se pudo cargar la foto.'); return; }
-  $('fotoImg').src = src; $('fotoImg').classList.remove('zoom'); $('fotoDlg').showModal();
+  if (!src || src === 'error' || !giro) return src;
+  return 'data:image/jpeg;base64,' + await fotoJpeg(await (await fetch(src)).blob(), 2000, .9, giro);
 }
+const ver = { id: '', giro: 0 };
+async function pintarFotoVista() {
+  const { id, giro } = ver, src = await fotoDerecha(id, giro);
+  if (ver.id !== id || ver.giro !== giro) return false;   // mientras tanto se giró o se pasó a otra
+  if (!src || src === 'error') { alert('No se pudo cargar la foto.'); return false; }
+  $('fotoImg').src = src; return true;
+}
+async function verFoto(id) {
+  ver.id = id; ver.giro = giroDe(id);
+  if (!await pintarFotoVista()) return;
+  const v = st.values[id], enCola = v?.tipo === COLA, l = enCola ? colaOrdenada().map(x => x[0]) : [], i = l.indexOf(id);
+  $('fotoTit').textContent = enCola ? `${resumenCola(v).gente || v.nombre_archivo || 'Foto'} (${i + 1} de ${l.length})` : 'Foto';
+  $('fotoPasar').hidden = l.length < 2; $('fotoAnt').disabled = i <= 0; $('fotoSig').disabled = i >= l.length - 1;
+  $('fotoImg').classList.remove('zoom'); if (!$('fotoDlg').open) $('fotoDlg').showModal();
+}
+function pasarFoto(d) { const l = colaOrdenada().map(x => x[0]), i = l.indexOf(ver.id); if (i >= 0 && l[i + d]) verFoto(l[i + d]); }
+$('fotoAnt').onclick = () => pasarFoto(-1);
+$('fotoSig').onclick = () => pasarFoto(1);
+$('fotoGirar').onclick = async () => {
+  const id = ver.id; ver.giro = (ver.giro + 90) % 360;
+  const giro = ver.giro;
+  try { await pintarFotoVista(); if (/^epp-/.test(id) && st.values[id]) await escribir({ [`remitos/${id}/giro`]: giro }); }
+  catch (e) { alert(e.message || 'No se pudo guardar el giro.'); }
+};
 $('fotoCerrar').onclick = () => $('fotoDlg').close();
 $('fotoZoom').onclick = () => $('fotoImg').classList.toggle('zoom');
 
@@ -886,33 +943,62 @@ async function leerPlanilla(base64, giro = 0) {
 // La conexión se guarda en la sala (remitos/epp-drive), nunca en el código, que es público.
 const DRIVE_ID = 'epp-drive', RE_WEBAPP = /^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/;
 function driveCfg() { const v = st.values[DRIVE_ID]; return v && RE_WEBAPP.test(text(v.url)) && v.clave ? v : null; }
-const driveFaltan = () => Object.entries(st.values).filter(([id, v]) => /^epp-/.test(id) && v?.tipo === 'ropa_epp' && v.foto && v.drive?.pendiente).map(([id]) => id);
-const enviando = new Set();
+const driveFaltan = () => Object.entries(st.values).filter(([id, v]) => /^epp-/.test(id) && (v?.tipo === 'ropa_epp' ? v.foto && v.drive?.pendiente : v?.tipo === COLA && !v.drive?.id)).map(([id]) => id);
+const enviando = new Map();   // id → copia en curso
+const diaDe = ms => { const d = new Date(ms || Date.now()); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 async function llamarDrive(cfg, datos) {
   const r = await fetch(cfg.url, { method: 'POST', body: JSON.stringify({ clave: cfg.clave, ...datos }) });
   let j; try { j = await r.json(); } catch { throw new Error('Drive no contestó bien. Revisá que la implementación sea para “Cualquier persona”.'); }
   if (!j.ok) throw new Error(j.error || 'Drive no guardó la foto.');
   return j;
 }
-async function copiarADrive(id, base64) {
-  const cfg = driveCfg(); if (!cfg || enviando.has(id)) return;
-  enviando.add(id); pintarDrive();
+// drive = { id, fecha, clave, dia }. "clave" es el nombre con que el script de Drive recuerda la foto: la planilla que sale de
+// "Fotos por revisar" sigue con la clave de esa foto, así al guardarla la copia corregida reemplaza a la primera.
+function copiarADrive(id, base64) {
+  if (!driveCfg() || enviando.has(id)) return Promise.resolve(false);
+  const p = copiarFoto(id, base64).finally(() => { enviando.delete(id); pintarDrive(); });
+  enviando.set(id, p); pintarDrive();
+  return p;
+}
+async function copiarFoto(id, base64) {
+  const enCola = st.values[id]?.tipo === COLA;
   try {
-    if (!base64) { const src = await cargarFoto(id); if (!src || src === 'error') throw new Error('No se pudo leer la foto guardada.'); base64 = src.split(',')[1]; }
-    const v = st.values[id]; if (!v) return;
-    const gente = [...new Set(Object.values(v.filas || {}).filter(Boolean).map(f => text(f.persona)))];
-    const r = await llamarDrive(cfg, { accion: 'guardar', planilla: id, fecha: hoyIso(), foto: base64, nombre: gente.length > 2 ? 'Varias personas' : gente.join(' y ') || 'Planilla' });
-    if (st.values[id]) await escribir({ [`remitos/${id}/drive`]: { id: text(r.id), fecha: Date.now(), ...(r.quedo && { quedo: true }) } });
-    st.driveError = '';
-  } catch (e) { st.driveError = e instanceof TypeError ? 'No se pudo conectar con Drive. La foto quedó guardada en el planificador: probá “Copiar ahora” más tarde.' : e.message || 'No se pudo copiar a Drive.'; }
-  finally { enviando.delete(id); pintarDrive(); }
+    const clave = st.values[id]?.drive?.clave || id;
+    if (clave !== id && enviando.has(clave)) await enviando.get(clave);   // que la copia sin revisar no pise a la revisada
+    if (!base64) {
+      const src = await fotoDerecha(id);
+      if (!src || src === 'error') { st.fotos.delete(id); throw new Error('No se pudo leer la foto guardada.'); }
+      base64 = src.split(',')[1];
+    }
+    const v = st.values[id]; if (!v || (enCola && v.tipo !== COLA)) return false;
+    const gente = [...new Set(Object.values(v.filas || {}).filter(Boolean).map(f => text(f.persona)))], dia = enCola ? diaDe(v.creado) : v.drive?.dia || hoyIso();
+    const nombre = enCola ? 'Sin revisar - ' + [resumenCola(v).gente, text(v.nombre_archivo).replace(/\.\w+$/, '')].filter(Boolean).join(' - ') : gente.length > 2 ? 'Varias personas' : gente.join(' y ') || 'Planilla';
+    const r = await llamarDrive(driveCfg(), { accion: 'guardar', planilla: clave, fecha: dia, foto: base64, nombre });
+    const ahora = st.values[id];
+    if (ahora && ahora.tipo === v.tipo) await escribir({ [`remitos/${id}/drive`]: { id: text(r.id), fecha: Date.now(), clave, dia, ...((r.quedo || ahora.drive?.quedo) && { quedo: true }) } });
+    st.driveError = ''; return true;
+  } catch (e) { st.driveError = e instanceof TypeError ? 'No se pudo conectar con Drive. Las fotos están guardadas en el planificador: pruebo de nuevo solo en 5 minutos.' : e.message || 'No se pudo copiar a Drive.'; return false; }
+  finally { if (enCola && cg.colaId !== id) st.fotos.delete(id); }
+}
+// Con la página abierta copia de a una lo que falta. Si falla 3 veces seguidas, espera 5 minutos.
+const copiador = { activo: false, hasta: 0 };
+async function copiarLoQueFalta() {
+  if (copiador.activo || Date.now() < copiador.hasta || lector.subiendo || !driveCfg() || (!DEMO && (!st.ready || !st.online))) return;
+  copiador.activo = true;
+  let mal = 0;
+  try {
+    for (const id of driveFaltan()) {
+      if (enviando.has(id) || !driveFaltan().includes(id)) continue;
+      if (await copiarADrive(id)) mal = 0; else if (st.values[id] && ++mal >= 3) break;
+    }
+  } finally { copiador.activo = false; if (mal) copiador.hasta = Date.now() + 5 * 60000; pintarDrive(); }
 }
 function pintarDrive() {
   const cfg = driveCfg(), n = driveFaltan().length;
-  $('driveBtn').textContent = !cfg ? '☁️ Conectar Drive' : enviando.size ? '☁️ Copiando a Drive…' : n ? `☁️ Drive: ${n} sin copiar` : '☁️ Drive conectado';
+  $('driveBtn').textContent = !cfg ? '☁️ Conectar Drive' : enviando.size ? `☁️ Copiando a Drive…${n > 1 ? ` faltan ${n}` : ''}` : n ? `☁️ Drive: ${n} sin copiar` : '☁️ Drive conectado';
   if (!$('driveDlg').open) return;
   const quedo = Object.entries(st.values).filter(([id, v]) => /^epp-/.test(id) && v?.drive?.quedo).map(([, v]) => text(v.nombre_archivo));
-  $('driveEstado').innerHTML = (cfg ? `<div class="aviso">Conectado: cada foto que guardes se copia sola en una subcarpeta con la fecha del día y “Subidas desde el planificador”.${n ? ` <b>${n === 1 ? 'Falta copiar 1 foto' : `Faltan copiar ${n} fotos`}.</b> <button type="button" class="btn sm" id="driveReint"${enviando.size ? ' disabled' : ''}>Copiar ahora</button>` : ''}</div>` : '')
+  $('driveEstado').innerHTML = (cfg ? `<div class="aviso">Conectado: las fotos de “Fotos por revisar” se copian solas apenas se suben (con la página abierta), en una subcarpeta con la fecha y “Subidas desde el planificador”. Al revisar y guardar, la copia queda con el nombre de la persona. Si subís una sola foto, se copia al guardarla.${n ? ` <b>${n === 1 ? 'Falta copiar 1 foto' : `Faltan copiar ${n} fotos`}.</b> <button type="button" class="btn sm" id="driveReint"${enviando.size ? ' disabled' : ''}>Copiar ahora</button>` : ''}</div>` : '')
     + (st.driveError ? `<div class="aviso mal">${esc(st.driveError)}</div>` : '')
     + (quedo.length ? `<div class="aviso">En Drive quedó también la foto vieja de: ${esc(quedo.join(', '))}. No la pude borrar.</div>` : '');
 }
@@ -960,7 +1046,7 @@ $('driveBtn').onclick = () => {
   $('driveDlg').showModal(); pintarDrive();
 };
 $('driveCerrar').onclick = () => $('driveDlg').close();
-$('driveEstado').addEventListener('click', async e => { if (e.target.id === 'driveReint') for (const id of driveFaltan()) await copiarADrive(id); });
+$('driveEstado').addEventListener('click', async e => { if (e.target.id === 'driveReint') { copiador.hasta = 0; copiarLoQueFalta(); } });
 $('driveCopiar').onclick = async () => {
   const c = carpetaDe($('driveCarpeta').value);
   if (!c) { $('driveAviso').innerHTML = '<div class="aviso mal">Primero pegá el link de la carpeta de Drive.</div>'; return; }
@@ -978,7 +1064,7 @@ $('driveForm').addEventListener('submit', async e => {
   try {
     const r = await llamarDrive(cfg, { accion: 'probar' });
     await escribir({ [`remitos/${DRIVE_ID}`]: cfg });
-    st.driveError = ''; $('driveAviso').innerHTML = `<div class="aviso">Listo, conectado con la carpeta “${esc(r.carpeta)}”.</div>`; $('drivePasos').open = false; pintarDrive();
+    st.driveError = ''; copiador.hasta = 0; $('driveAviso').innerHTML = `<div class="aviso">Listo, conectado con la carpeta “${esc(r.carpeta)}”.</div>`; $('drivePasos').open = false; pintarDrive();
   } catch (err) { mal(err instanceof TypeError ? 'No se pudo entrar al link. Revisá que la implementación sea para “Cualquier persona”.' : err.message); }
   finally { $('driveGuardar').disabled = false; }
 });
@@ -1049,7 +1135,7 @@ function abrirCarga({ foto = '', titulo = 'Cargar a mano' } = {}) {
   if (!foto) $('cgFilas').querySelector('input').focus();
 }
 function pintarFotoCarga(foto) {
-  $('cgFoto').innerHTML = foto ? `<div class="cg-fotobar"><button type="button" class="btn sm" id="cgGirar" title="Girar la foto y leerla de nuevo">↻ Girar foto</button></div><img src="data:image/jpeg;base64,${foto}" alt="Foto de la planilla" title="Tocá para agrandar">` : '';
+  $('cgFoto').innerHTML = foto ? `<div class="cg-fotobar"><button type="button" class="btn sm" id="cgGirar" title="Solo gira la foto: no la lee de nuevo ni toca las filas">↻ Girar foto</button><button type="button" class="btn sm" id="cgReleer" title="Gemini lee la foto otra vez, así como está girada">🔄 Leer de nuevo</button></div><img src="data:image/jpeg;base64,${foto}" alt="Foto de la planilla" title="Tocá para agrandar">` : '';
 }
 $('manoBtn').onclick = () => { cg.jpeg = ''; cg.file = null; cg.colaId = ''; abrirCarga(); };
 $('subirBtn').onclick = () => { $('cgFile').value = ''; $('cgFile').click(); };
@@ -1091,7 +1177,7 @@ async function sumarACola(files) {
       catch (e) { if (!/permission|denied/i.test(e.message || '')) throw e; await escribir({ [`remitos/${id}`]: nodo, [`imagenes/${id}`]: await fotoJpeg(file, 1250, .72) }); }
     } catch (e) { mal.push(`${file.name}: ${e.message || 'no se pudo subir'}`); }
   }
-  lector.subiendo = ''; lector.pausa = ''; lector.fallas = 0; render(); leerCola();
+  lector.subiendo = ''; lector.pausa = ''; lector.fallas = 0; render(); leerCola(); copiarLoQueFalta();
   if (mal.length) alert('No se pudieron subir estas fotos:\n' + mal.join('\n'));
 }
 async function fotoDeCola(id) {
@@ -1107,10 +1193,10 @@ async function leerCola() {
       const id = sig[0], R = `remitos/${id}`;
       try {
         await escribir({ [`${R}/estado`]: 'leyendo', [`${R}/desde`]: Date.now(), [`${R}/por`]: YO }); scheduleRender();
-        const l = await leerConGiro(await fotoDeCola(id), 0, true);
+        const antes = giroDe(id), l = await leerConGiro(await fotoDeCola(id), antes, true);
         lector.fallas = 0;
         if (st.values[id]?.tipo !== COLA || st.values[id].por !== YO) continue;
-        await escribir({ [`${R}/estado`]: 'lista', [`${R}/datos`]: JSON.stringify(l.datos), [`${R}/giro`]: l.giro, [`${R}/girada`]: l.girada });
+        await escribir({ [`${R}/estado`]: 'lista', [`${R}/datos`]: JSON.stringify(l.datos), [`${R}/giro`]: giroDe(id) !== antes ? giroDe(id) : l.giro, [`${R}/girada`]: l.girada });
       } catch (e) {
         const msg = e.message || 'No se pudo leer.', satura = PASAJERO.test(msg), cupo = satura || /en pausa|límite de hoy|No hay claves/.test(msg);
         if (st.values[id]?.tipo === COLA) await escribir({ [`${R}/estado`]: cupo ? 'espera' : 'error', [`${R}/error`]: msg.slice(0, 300) });
@@ -1133,16 +1219,22 @@ function resumenCola(v) {
     return { gente: gente.slice(0, 3).join(', ') + (gente.length > 3 ? ` y ${gente.length - 3} más` : ''), n: d.filas.length };
   } catch { return { gente: '', n: 0 }; }
 }
+// Para mostrar: las ya leídas por nombre de la A a la Z (sin nombre, al final) y después las que faltan leer.
+function colaOrdenada() {
+  return cola().map(x => [x, x[1].estado === 'lista' ? resumenCola(x[1]).gente : null])
+    .sort(([a, p], [b, q]) => (p === null) - (q === null) || !p - !q || (p || '').localeCompare(q || '', 'es', { sensitivity: 'base' })
+      || (p === null ? 0 : text(a[1].nombre_archivo).localeCompare(text(b[1].nombre_archivo), 'es', { numeric: true }))).map(x => x[0]);
+}
 function renderCola() {
-  const l = cola(), listas = l.filter(([, v]) => v.estado === 'lista').length, faltan = l.filter(([, v]) => estadoCola(v) === 'espera' || v.estado === 'leyendo').length;
+  const l = colaOrdenada(), listas = l.filter(([, v]) => v.estado === 'lista').length, faltan = l.filter(([, v]) => estadoCola(v) === 'espera' || v.estado === 'leyendo').length;
   const aviso = lector.subiendo || (faltan && lector.pausa ? '' : faltan ? `Leyendo las fotos: ${faltan === 1 ? 'falta 1' : 'faltan ' + faltan}. Dejá esta página abierta; mientras tanto podés revisar las que ya están listas.` : '');
   const tag = v => v.estado === 'lista' ? '<span class="tag bien">Lista para revisar</span>' : estadoCola(v) === 'error' ? '<span class="tag vencido">No se pudo leer</span>' : v.estado === 'leyendo' && leyendoOtro(v) ? '<span class="tag pronto">Leyendo…</span>' : '<span class="tag sinf">Esperando</span>';
   $('main').innerHTML = `<p class="note">Estas fotos todavía <b>no cuentan como entregas</b>: abrí cada una, comparala con la foto y guardala. La lista queda en la nube, así que podés seguir otro día o desde otro equipo.</p>
     ${aviso ? `<div class="aviso">${esc(aviso)}</div>` : ''}${faltan && lector.pausa && !lector.subiendo ? `<div class="aviso mal">Lectura en pausa: ${esc(lector.pausa)} Las fotos no se pierden. ${lector.solo ? 'Pruebo de nuevo solo en 2 minutos: dejá la página abierta.' : ''} <button class="btn sm" data-cola-seguir>${lector.solo ? 'Probar ahora' : 'Seguir leyendo'}</button></div>` : ''}
-    ${l.length ? `<p>${listas ? `<button class="btn pri" data-cola-primera>Revisar ${listas === 1 ? 'la que está lista' : `las ${listas} que están listas`}</button> ` : ''}<button class="btn" data-cola-todas${lector.subiendo ? ' disabled' : ''} title="Gemini vuelve a leer todas las fotos de esta lista">🔄 Leer todas de nuevo</button></p>` : ''}
-    ${l.length ? `<div class="box"><div class="tbl-wrap"><table><thead><tr><th>Foto</th><th>Qué leyó</th><th>Estado</th><th></th></tr></thead><tbody>${l.map(([id, v]) => {
+    ${l.length ? `<p>${listas ? `<button class="btn pri" data-cola-primera>Revisar ${listas === 1 ? 'la que está lista' : `las ${listas} que están listas`}</button> ` : ''}<button class="btn" data-cola-todas${lector.subiendo ? ' disabled' : ''} title="Gemini vuelve a leer todas las fotos de esta lista">🔄 Leer todas de nuevo</button> <button class="btn" data-cola-girar${lector.subiendo ? ' disabled' : ''} title="Gira un cuarto de vuelta todas las fotos de la lista. No las lee de nuevo">↻ Girar todas</button></p>` : ''}
+    ${l.length ? `<div class="box"><div class="tbl-wrap"><table><thead><tr><th>Foto</th><th>Qué leyó (A-Z)</th><th>Estado</th><th></th></tr></thead><tbody>${l.map(([id, v]) => {
       const q = v.estado === 'lista' ? resumenCola(v) : null;
-      return `<tr data-cola="${esc(id)}"><td>${esc(v.nombre_archivo || 'Foto')}<div class="orig">Subida el ${new Date(v.creado).toLocaleDateString('es-AR')}</div></td>
+      return `<tr data-cola="${esc(id)}"><td>${esc(v.nombre_archivo || 'Foto')}<div class="orig">Subida el ${new Date(v.creado).toLocaleDateString('es-AR')}${v.drive?.id ? ' · ☁️ en Drive' : ''}</div></td>
         <td>${q ? `${esc(q.gente || 'Sin nombre')}<div class="orig">${q.n} ${q.n === 1 ? 'renglón' : 'renglones'}</div>` : estadoCola(v) === 'error' ? `<span class="orig">${esc(v.error)}</span>` : '–'}</td><td>${tag(v)}</td>
         <td style="white-space:nowrap">${v.estado === 'lista' ? '<button class="btn sm pri" data-cola-ver>Revisar</button>' : estadoCola(v) === 'error' ? '<button class="btn sm" data-cola-ver>Cargar a mano</button> <button class="btn sm" data-cola-otra>Leer de nuevo</button>' : lector.pausa ? '<button class="btn sm" data-cola-ver>Cargar a mano</button>' : ''} <button class="btn sm" data-foto="${esc(id)}">Foto</button> <button class="btn sm" data-cola-quitar title="Quitar de la lista">🗑️</button></td></tr>`;
     }).join('')}</tbody></table></div></div>` : lector.subiendo ? '' : '<div class="empty"><b>No quedan fotos por revisar.</b><br>Con <b>📷 Subir planilla</b> podés elegir varias juntas.</div>'}`;
@@ -1155,10 +1247,10 @@ async function revisarCola(id) {
     cg.jpeg = chica; cg.nombre = v.nombre_archivo || 'foto.jpg'; cg.file = blob; cg.giro = giro; cg.colaId = id;
     abrirCarga({ foto: chica, titulo: 'Revisar: ' + cg.nombre });
     if (datos) llenarCarga(datos, v.girada === true);
-    else { $('cgFilas').innerHTML = filaHtml({ cantidad: '1' }); $('cgEstado').innerHTML = '<div class="aviso">Esta foto no se pudo leer. Cargala a mano mirándola, o tocá ↻ Girar foto para leerla de nuevo.</div>'; }
+    else { $('cgFilas').innerHTML = filaHtml({ cantidad: '1' }); $('cgEstado').innerHTML = '<div class="aviso">Esta foto no se pudo leer. Cargala a mano mirándola, o enderezala con ↻ Girar foto y tocá 🔄 Leer de nuevo.</div>'; }
   } catch (e) { alert(e.message); }
 }
-const primeraLista = () => cola().find(([, v]) => v.estado === 'lista')?.[0];
+const primeraLista = () => colaOrdenada().find(([, v]) => v.estado === 'lista')?.[0];
 $('main').addEventListener('click', async e => {
   const t = e.target, id = t.closest('tr[data-cola]')?.dataset.cola;
   try {
@@ -1171,10 +1263,15 @@ $('main').addEventListener('click', async e => {
       if (Object.keys(upd).length) await escribir(upd);
       clearTimeout(lector.reloj); frenadas.clear(); lector.pausa = ''; lector.fallas = 0; leerCola(); render();
     }
+    else if (t.closest('[data-cola-girar]')) {
+      const l = cola();
+      if (l.length > 1 && !confirm(`Giro un cuarto de vuelta las ${l.length} fotos de la lista, también las que ya están derechas. No se leen de nuevo. ¿Sigo?`)) return;
+      await escribir(Object.fromEntries(l.map(([id2]) => [`remitos/${id2}/giro`, (giroDe(id2) + 90) % 360])));
+    }
     else if (t.closest('[data-cola-primera]')) { const p = primeraLista(); if (p) await revisarCola(p); }
     else if (t.closest('[data-cola-ver]')) await revisarCola(id);
     else if (t.closest('[data-cola-otra]')) { await escribir({ [`remitos/${id}/estado`]: 'espera' }); leerCola(); }
-    else if (t.closest('[data-cola-quitar]') && confirm('¿Quitar esta foto de la lista? Se borra sin cargar sus entregas.')) await escribir({ [`remitos/${id}`]: null, [`imagenes/${id}`]: null });
+    else if (t.closest('[data-cola-quitar]') && confirm('¿Quitar esta foto de la lista? Se borra sin cargar sus entregas.' + (st.values[id]?.drive?.id ? ' La copia de Drive queda.' : ''))) await escribir({ [`remitos/${id}`]: null, [`imagenes/${id}`]: null });
   } catch (err) { alert(err.message || 'No se pudo guardar.'); }
 });
 
@@ -1190,21 +1287,21 @@ async function leerConGiro(file, giro, auto, alGirar) {
   return { datos, giro, girada: false };
 }
 async function leerCarga(auto) {
-  const turno = cg.turno;
+  const turno = cg.turno; cg.aMano = false;
   const estado = t => { if (turno === cg.turno) $('cgEstado').innerHTML = `<div class="aviso">${t}</div>`; };
   estado('Leyendo la planilla… puede tardar un minuto.');
   $('cgGuardar').disabled = true;
   try {
     const { datos, giro, girada } = await leerConGiro(cg.file, cg.giro, auto, () => estado('La foto estaba girada: la enderecé y la leo de nuevo…'));
     if (turno !== cg.turno) return;
-    if (girada) {
+    if (girada && !cg.aMano) {   // si mientras leía la giraron a mano, queda como la dejaron
       const jpeg = await fotoJpeg(cg.file, 1250, .72, giro); if (turno !== cg.turno) return;
       cg.giro = giro; cg.jpeg = jpeg; pintarFotoCarga(jpeg);
     }
     llenarCarga(datos, girada);
   } catch (e) {
     if (turno !== cg.turno) return;
-    $('cgEstado').innerHTML = `<div class="aviso mal">${esc(e.message || 'No se pudo leer la planilla.')} Podés cargarla a mano mirando la foto, o tocar ↻ Girar foto si está de costado.${PASAJERO.test(e.message || '') ? ' También podés cancelar y subirla de nuevo en unos minutos.' : ''}</div>`;
+    $('cgEstado').innerHTML = `<div class="aviso mal">${esc(e.message || 'No se pudo leer la planilla.')} Podés cargarla a mano mirando la foto, o girarla con ↻ si está de costado y tocar 🔄 Leer de nuevo.${PASAJERO.test(e.message || '') ? ' También podés cancelar y subirla de nuevo en unos minutos.' : ''}</div>`;
     if (!$('cgFilas').children.length) $('cgFilas').innerHTML = filaHtml({ cantidad: '1' });
   }
   if (turno === cg.turno) $('cgGuardar').disabled = false;
@@ -1240,12 +1337,21 @@ function llenarCarga(datos, girada) {
     + (sinFecha ? ' <b>Falta la fecha en algunas filas:</b> ponela arriba o en cada fila.' : '') + '</div>';
 }
 $('cgFoto').addEventListener('click', async e => {
-  if (!e.target.closest('#cgGirar') || !cg.file) return;
+  if (!cg.file) return;
+  if (e.target.closest('#cgGirar')) {
+    const file = cg.file, giro = cg.giro = (cg.giro + 90) % 360, id = cg.colaId; cg.aMano = true;
+    try {
+      const jpeg = await fotoJpeg(file, 1250, .72, giro);
+      if (cg.file !== file || cg.giro !== giro) return;
+      cg.jpeg = jpeg; pintarFotoCarga(jpeg);
+      if (id && st.values[id]?.tipo === COLA) await escribir({ [`remitos/${id}/giro`]: giro });
+    } catch (err) { alert(err.message || 'No se pudo guardar el giro.'); }
+    return;
+  }
+  if (!e.target.closest('#cgReleer')) return;
   const hayDatos = [...$('cgFilas').querySelectorAll('input')].some(i => i.dataset.c !== 'cantidad' && i.value);
-  if (hayDatos && !confirm('Giro la foto y la leo de nuevo. Lo que corregiste en las filas se pierde. ¿Sigo?')) return;
-  cg.giro = (cg.giro + 90) % 360;
-  cg.jpeg = await fotoJpeg(cg.file, 1250, .72, cg.giro); pintarFotoCarga(cg.jpeg);
-  $('cgFilas').innerHTML = ''; limpiarMatch();
+  if (hayDatos && !confirm('Gemini va a leer la foto de nuevo. Lo que corregiste en las filas se pierde. ¿Sigo?')) return;
+  cg.turno++; $('cgFilas').innerHTML = ''; limpiarMatch();
   leerCarga(false);
 });
 $('cgEstado').addEventListener('click', e => {
@@ -1289,8 +1395,11 @@ $('cgForm').addEventListener('submit', async e => {
   if (!cuantas && !reemplaza) { $('cgEstado').innerHTML = '<div class="aviso mal">No hay nada para guardar.</div>'; return; }
   const id = reemplaza ? m.id : 'epp-' + crypto.randomUUID(), conDrive = !!cg.jpeg && !!driveCfg();
   if (cg.colaId && st.values[cg.colaId]?.tipo !== COLA) { $('cgEstado').innerHTML = '<div class="aviso mal">Esta foto ya no está en la lista: puede que la hayan guardado desde otro equipo. Tocá Cancelar.</div>'; return; }
-  const upd = reemplaza ? { [`remitos/${id}/foto_actualizada`]: Date.now(), ...(conDrive && { [`remitos/${id}/drive`]: { pendiente: true } }) }
-    : { [`remitos/${id}`]: { tipo: 'ropa_epp', creado: Date.now(), foto: !!cg.jpeg, ...(cg.jpeg && { nombre_archivo: cg.nombre.slice(0, 120) }), ...(conDrive && { drive: { pendiente: true } }), filas } };
+  const antes = reemplaza ? st.values[id].drive : null, deCola = cg.colaId ? st.values[cg.colaId] : null;
+  const claveD = cg.colaId || antes?.clave || '';
+  const drive = { pendiente: true, ...(claveD && { clave: claveD }), ...(deCola && { dia: diaDe(deCola.creado) }), ...((antes?.quedo || (cg.colaId && antes?.id)) && { quedo: true }) };
+  const upd = reemplaza ? { [`remitos/${id}/foto_actualizada`]: Date.now(), [`remitos/${id}/giro`]: null, ...(conDrive && { [`remitos/${id}/drive`]: drive }) }
+    : { [`remitos/${id}`]: { tipo: 'ropa_epp', creado: Date.now(), foto: !!cg.jpeg, ...(cg.jpeg && { nombre_archivo: cg.nombre.slice(0, 120) }), ...(conDrive && { drive }), filas } };
   if (reemplaza) for (const [fk, f] of Object.entries(filas)) upd[`remitos/${id}/filas/${fk}`] = f;
   if (cg.jpeg) upd[`imagenes/${id}`] = cg.jpeg;
   if (cg.colaId) { upd[`remitos/${cg.colaId}`] = null; upd[`imagenes/${cg.colaId}`] = null; }
@@ -1316,6 +1425,7 @@ $('main').addEventListener('change', async e => {
 $('main').addEventListener('click', async e => {
   const t = e.target;
   const vis = t.closest('[data-vista]'); if (vis) { st.vista = vis.dataset.vista; render(); return; }
+  const en = t.closest('[data-ent]'); if (en) { st.ent = en.dataset.ent; render(); return; }
   if (t.closest('[data-doble]')) { st.doble = !st.doble; render(); return; }
   const fo = t.closest('[data-foto]'); if (fo) return verFoto(fo.dataset.foto);
   if (t.closest('[data-borrar]')) {
@@ -1565,7 +1675,7 @@ $('mesesTxt').textContent = MESES;
 if (DEMO) { cargarDemo(); render(); }
 else {
   connect(); render();
-  setInterval(() => { const before = st.conn; connect(); if (before !== st.conn) render(); if (paraLeer().length) leerCola(); }, 3000);
+  setInterval(() => { const before = st.conn; connect(); if (before !== st.conn) render(); if (paraLeer().length) leerCola(); copiarLoQueFalta(); }, 3000);
 }
 </script>
 </body>
